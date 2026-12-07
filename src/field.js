@@ -11,7 +11,13 @@ export class Field{
  render(game,time,dt,phase){
   const ctx=this.ctx;ctx.imageSmoothingEnabled=false;
   if(!arena.naturalWidth)return;
-  ctx.drawImage(arena,0,0);ctx.save();
+  // Frame the two duelists and the space where their spells meet.
+  ctx.save();
+  const zoom=1.8;
+  ctx.translate(320,162);
+  ctx.scale(zoom,zoom);
+  ctx.translate(-320,-210);
+  ctx.drawImage(arena,0,0);
   // Small embers in the floor braziers and fireflies in the ruins.
   for(let i=0;i<25;i++){
    const x=i%2?34:605,y=i%4<2?182:275,k=(time*.57+i*.173)%1;
@@ -33,7 +39,7 @@ export class Field{
    ring(ctx,p.x,p.y,18,4.5,accent+'a8');
    const row=p.swing>0?2:p.walk?1:0;
    const f=Math.floor(time*(p.walk||p.swing?10:4))%8;
-   ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.scale(p.face,1);
+   ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.scale(-p.face,1);
    if(p.flash>.02)ctx.filter='brightness(2.0)';
    if(mages.naturalWidth)ctx.drawImage(mages,f*32,(p.mage*3+row)*32,32,32,-29,-46,58,58);ctx.restore();
    ctx.font='bold 8px monospace';ctx.textAlign='center';ctx.fillStyle='#161923';ctx.fillRect(p.x-10,p.y-52,20,11);ctx.fillStyle=accent;
