@@ -109,6 +109,7 @@ function stats(){
  for(const [k,v] of [['Poder',s.damage],['Raio',s.radius+' px'],['Alcance',s.range+' px'],['Voo',s.speed+' px/s']]){
  const el=document.createElement('span'),val=document.createElement('b');el.textContent=k;val.textContent=v;el.append(val);$('#stats').append(el)}
  const blocked=game.fighters[ui.turn].blocked===ui.edit,unsafe=game.fighters[ui.turn].hp<=s.blood;
+ const base=buildStats(catalog[ui.edit],emptyBuild());$('#riskSummary').textContent=b.limits.length ? 'Poder base '+base.damage+' → '+s.damage+' · '+b.limits.length+' pacto(s) ativo(s)' : 'Sem pactos ativos. Adicione riscos para fortalecer a magia.';
  $('#equip').disabled=blocked||unsafe;$('#equip').textContent=blocked?'Exaurida nesta rodada':unsafe?'Vida insuficiente':'Equipar magia';
 }
 async function setPreview(){
@@ -118,7 +119,7 @@ async function setPreview(){
 function edit(id){
  if(!editable())return;ui.edit=id;const sp=catalog[id],b=own().book[id]??emptyBuild();palette.value=b.palette;$('#focus').value=b.focus;
  all('#limits input').forEach(x=>{x.checked=b.limits.includes(x.value);if(x.value==='slow')x.closest('label').querySelector('small').textContent=sp.form==='bolt'?'Reduza em 40% a velocidade de voo.':'Aumente em 67% o tempo de preparação.';if(x.value==='short')x.closest('label').querySelector('small').textContent=sp.form==='wave'?'Reduza o alcance da onda em 38%.':'Sacrifique 38% da distância máxima.'});$('#spell-title').textContent=sp.name;$('#kind').textContent=schools[sp.school][0]+' · '+forms[sp.form];
- stats();$('#editor').showModal();loadEffect(id).then(mod=>{if(ui.edit!==id)return;const container=$('#parameters');container.replaceChildren();for(const [key,value] of Object.entries(mod.meta.options||{})){if(typeof value!=='number'||key==='seed'||!Number.isFinite(value)||value<=0)continue;const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output');label.textContent=key+' ';input.type='range';input.name=key;input.min=String(value*.5);input.max=String(value*1.5);input.step=String(Math.max(value/20,.01));input.value=String(Math.max(value*.5,Math.min(value*1.5,Number(b.parameters?.[key]??value))));output.textContent=Number(input.value).toFixed(2);input.oninput=()=>{output.textContent=Number(input.value).toFixed(2);setPreview().catch(loadError)};label.append(input,output);container.append(label)}setPreview().catch(loadError)}).catch(loadError);
+ $('#parameters').replaceChildren();stats();$('#editor').showModal();loadEffect(id).then(mod=>{if(ui.edit!==id)return;const container=$('#parameters');container.replaceChildren();for(const [key,value] of Object.entries(mod.meta.options||{})){if(typeof value!=='number'||key==='seed'||!Number.isFinite(value)||value<=0)continue;const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output');label.textContent=key+' ';input.type='range';input.name=key;input.min=String(value*.5);input.max=String(value*1.5);input.step=String(Math.max(value/20,.01));input.value=String(Math.max(value*.5,Math.min(value*1.5,Number(b.parameters?.[key]??value))));output.textContent=Number(input.value).toFixed(2);input.oninput=()=>{output.textContent=Number(input.value).toFixed(2);setPreview().catch(loadError)};label.append(input,output);container.append(label)}setPreview().catch(loadError)}).catch(loadError);
 }
 $('#editor').onclose=()=>{ui.edit=null;preview=null};$('#editor').onchange=e=>{stats();if(e.target===palette)setPreview().catch(loadError)};
 $('#equip').onclick=()=>{const p=own();p.id=ui.edit;p.book[ui.edit]=draft();save();$('#editor').close();sync();renderBook()};
@@ -164,6 +165,7 @@ function battleTick(dt){
  for(const e of game.events.splice(0)){
   if(e.type==='clash'){tone(160,.24);ui.roundNotes.push(e.winner===null?'Choque! As duas magias se anularam.':'Choque! A magia de '+player(e.winner)+' atravessou.');field.impact(e)}
   if(e.type==='hit'){tone(94,.17);ui.roundNotes.push(player(1-e.i)+' sofreu '+e.damage+' de dano.');field.impact(e)}
+  if(e.type==='backlash'){tone(75,.22);ui.roundNotes.push(player(e.i)+' sofreu '+e.damage+' de recuo arcano.')}
   if(e.type==='fade')field.impact(e);
  }
  game.fighters.forEach((f,i)=>{$('#hp'+i).style.width=f.hp+'%';$('#name'+i).textContent=player(i)+' · '+bodies[f.mage]+' · '+f.hp+' PV'});

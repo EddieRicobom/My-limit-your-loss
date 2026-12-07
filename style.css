@@ -9,3 +9,5 @@
 .pact-summary{color:#b6aba0;font-size:11px;line-height:1.45;margin:12px 0 0}#revealed>div{border-bottom:1px solid var(--line);padding:14px 0}#revealed small,#revealed b,#revealed span{display:block}#revealed small{color:var(--gold);font-size:10px}#revealed b{font:20px Georgia;margin:5px 0}#revealed span{font-size:12px;color:var(--dim);margin:3px 0}
 
 #parameters label{display:flex;align-items:center;gap:8px;font-size:12px;color:#c7c2bb;margin:8px 0}#parameters input{flex:1;min-width:40px;accent-color:#d0ac70}#parameters output{width:45px;text-align:right}
+
+.risk-summary{padding:9px 10px;border:1px solid #67583f;border-radius:4px;color:#e4c791!important;background:#29251f;font-size:12px!important;margin:12px 0 0}#limits label:has(input:checked){color:#f2d6a3}#limits label:has(input:checked) small{color:#d2b98e}

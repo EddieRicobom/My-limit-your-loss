@@ -16,7 +16,10 @@ export const limits=[
  ['slow','Magia lenta','Reduza em 40% a velocidade de voo.'],
  ['short','Alcance selado','Sacrifique 38% da distância máxima.'],
  ['blood','Preço de sangue','Gaste 8 de vida ao lançar. Exige pelo menos 9 de vida.'],
- ['recovery','Magia exaurida','Esta magia fica indisponível na rodada seguinte.']
+ ['recovery','Magia exaurida','Esta magia fica indisponível na rodada seguinte.'],
+ ['exposed','Guarda aberta','Receba 50% a mais de dano nesta rodada.'],
+ ['backlash','Recuo arcano','Se a magia não acertar o rival, sofra 12 de dano.'],
+ ['fragile','Feitiço frágil','Seu poder conta pela metade no choque entre magias.']
 ];
 export const emptyBuild=()=>({palette:'original',focus:'power',limits:[]});
 export const catalog=Object.fromEntries(Object.entries(names).map(([id,name])=>{
@@ -36,7 +39,8 @@ export function buildStats(spell,build){
   radius:Math.round((baseRadius+Math.min(7,size/52))*bonus('size')),
   range:Math.round((reach+Math.min(46,size*.13))*bonus('range')*(picks.includes('short')?.62:1)),
   speed:Math.round((114+Math.min(58,67/Math.max(.5,dur)))*(picks.includes('slow')?.60:1)),
-  recovery:picks.includes('recovery'),blood:picks.includes('blood')?8:0
+  recovery:picks.includes('recovery'),blood:picks.includes('blood')?8:0,
+  exposed:picks.includes('exposed'),backlash:picks.includes('backlash'),fragile:picks.includes('fragile')
  };
 }
 export const bodies=['Aprendiz','Arcanista'];

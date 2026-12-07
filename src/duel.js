@@ -22,7 +22,7 @@ export class Duel{
   this.round++;this.finished=false;this.spells=[];this.events=[];this.tail=0;
   picks.forEach((p,i)=>{
    const f=this.fighters[i];Object.assign(f,{spell:p.spell,build:p.build,mage:p.mage,stats:p.stats});
-   f.hp-=p.stats.blood;f.swing=.47;f.blocked=p.stats.recovery?p.spell.id:null;
+   f.hp-=p.stats.blood;f.hitEnemy=false;f.swing=.47;f.blocked=p.stats.recovery?p.spell.id:null;
    const x=f.x+f.face*14;this.spells.push({i,id:p.spell.id,form:p.spell.form,palette:p.build.palette,parameters:p.build.parameters||{},s:p.stats,
     x:p.spell.form==='seal'?x+f.face*Math.min(p.stats.range,152):x,y:floor-20,start:x,dir:f.face,lane:p.lane,travel:0,age:0,power:p.stats.damage,dead:false});
   });this.events.push({type:'cast'});return true;
@@ -35,9 +35,10 @@ export class Duel{
   return {x:e.start+e.dir*d,y:floor-20-lift};
  }
  hit(e,target){
-  e.dead=true;this.fighters[target].hp=Math.max(0,this.fighters[target].hp-e.power);
-  this.fighters[target].flash=.23;
-  this.events.push({type:'hit',i:e.i,x:this.fighters[target].x,y:floor,damage:e.power,palette:e.palette});
+  e.dead=true;const victim=this.fighters[target];
+  const damage=Math.round(e.power*(victim.stats.exposed?1.5:1));
+  victim.hp=Math.max(0,victim.hp-damage);victim.flash=.23;this.fighters[e.i].hitEnemy=true;
+  this.events.push({type:'hit',i:e.i,x:victim.x,y:floor,damage,palette:e.palette});
  }
  tick(dt){
   if(this.finished)return;
@@ -59,9 +60,10 @@ export class Duel{
    const {a,b,time}=hit;if(a.dead||b.dead)continue;
    const x=(a.x+(next[0].x-a.x)*time+b.x+(next[1].x-b.x)*time)/2;
    const y=(a.y+(next[0].y-a.y)*time+b.y+(next[1].y-b.y)*time)/2;
-   const delta=a.power-b.power,draw=Math.abs(delta)<=Math.max(a.power,b.power)*.10;
+   const powerA=a.power*(a.s.fragile?.5:1),powerB=b.power*(b.s.fragile?.5:1);
+   const delta=powerA-powerB,draw=Math.abs(delta)<=Math.max(powerA,powerB)*.10;
    this.events.push({type:'clash',x,y,winner:draw?null:delta>0?0:1});
-   if(draw){a.dead=b.dead=true}else{const strong=delta>0?a:b,weak=delta>0?b:a;weak.dead=true;strong.power=Math.abs(delta)}
+   if(draw){a.dead=b.dead=true}else{const strong=delta>0?a:b,weak=delta>0?b:a;weak.dead=true;strong.power=Math.max(1,Math.round(Math.abs(delta)))}
   }
   active.forEach((e,j)=>{
    if(e.dead)return;Object.assign(e,next[j]);e.age+=dt;e.travel=Math.min(e.s.range,e.travel+e.s.speed*dt);
@@ -72,7 +74,7 @@ export class Duel{
    }
   });
   this.spells=this.spells.filter(e=>!e.dead);
-  if(!this.spells.length){this.tail+=dt;if(this.tail>.65){this.finished=true;const [a,b]=this.fighters;
+  if(!this.spells.length){this.tail+=dt;if(this.tail>.65){this.finished=true;this.fighters.forEach((f,i)=>{if(f.stats.backlash&&!f.hitEnemy){f.hp=Math.max(0,f.hp-12);this.events.push({type:'backlash',i,damage:12});}});const [a,b]=this.fighters;
    if(!a.hp||!b.hp)this.winner=!a.hp&&!b.hp?'draw':!b.hp?0:1;
   }}
  }
