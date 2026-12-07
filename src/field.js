@@ -41,10 +41,10 @@ export class Field{
   }
   for(const e of game.spells){
    const mod=this.modules[e.id];if(!mod)continue;
-   let fx=this.visuals.get(e);if(!fx){fx=new Visual(mod,e.palette);this.visuals.set(e,fx)}
+   let fx=this.visuals.get(e);if(!fx){fx=new Visual(mod,e.palette,e.parameters);this.visuals.set(e,fx)}
    fx.render(mod.meta.loop?e.age+.13:mod.meta.duration*(.12+.73*Math.min(1,e.travel/e.s.range)));
-   const width=e.s.radius*(e.form==='bolt'?4.2:3.4);
-   fx.paint(ctx,e.x,e.y,width,e.s.radius*3.2,e.form==='bolt'&&e.dir<0?Math.PI:0);
+   const width=Math.max(90,e.s.radius*(e.form==='bolt'?7:8));
+   fx.paint(ctx,e.x,e.y,width,Math.max(75,e.s.radius*6),e.form==='bolt'&&e.dir<0?Math.PI:0);
    ring(ctx,e.x,e.y,e.s.radius,e.s.radius,schools[game.fighters[e.i].spell.school][1]+'50');
   }
   for(const b of this.bursts){

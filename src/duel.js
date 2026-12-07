@@ -23,12 +23,14 @@ export class Duel{
   picks.forEach((p,i)=>{
    const f=this.fighters[i];Object.assign(f,{spell:p.spell,build:p.build,mage:p.mage,stats:p.stats});
    f.hp-=p.stats.blood;f.swing=.47;f.blocked=p.stats.recovery?p.spell.id:null;
-   const x=f.x+f.face*14;this.spells.push({i,id:p.spell.id,form:p.spell.form,palette:p.build.palette,s:p.stats,
-    x,y:floor-20,start:x,dir:f.face,lane:p.lane,travel:0,age:0,power:p.stats.damage,dead:false});
+   const x=f.x+f.face*14;this.spells.push({i,id:p.spell.id,form:p.spell.form,palette:p.build.palette,parameters:p.build.parameters||{},s:p.stats,
+    x:p.spell.form==='seal'?x+f.face*Math.min(p.stats.range,152):x,y:floor-20,start:x,dir:f.face,lane:p.lane,travel:0,age:0,power:p.stats.damage,dead:false});
   });this.events.push({type:'cast'});return true;
  }
  point(e,d){
   const span=Math.abs(positions[1]-positions[0])-28;
+  if(e.form==='wave') return {x:e.start,y:floor-20};
+  if(e.form==='seal') return {x:e.start+e.dir*Math.min(e.s.range,span),y:floor-20};
   const lift=e.lane==='arc'?Math.sin(Math.PI*clamp(d/span,0,1))*61:0;
   return {x:e.start+e.dir*d,y:floor-20-lift};
  }
@@ -45,10 +47,10 @@ export class Duel{
   const impacts=[];
   active.forEach((e,j)=>{
    const enemy=this.fighters[1-e.i],center={x:enemy.x,y:enemy.y-20};
-   const time=contact(e,next[j],center,center,8+e.s.radius);if(Number.isFinite(time))impacts.push({time,e});
+   const time=e.form==='bolt'?contact(e,next[j],center,center,8+e.s.radius):Infinity;if(Number.isFinite(time))impacts.push({time,e});
   });
   if(active.length===2){
-   const [a,b]=active;const time=contact(a,next[0],b,next[1],a.s.radius+b.s.radius);
+   const [a,b]=active;const ra=a.form==='wave'?Math.min(a.s.range,a.travel):a.s.radius;const rb=b.form==='wave'?Math.min(b.s.range,b.travel):b.s.radius;const time=contact(a,next[0],b,next[1],ra+rb);
    if(Number.isFinite(time))impacts.push({time,a,b});
   }
   impacts.sort((a,b)=>a.time-b.time||Number(!!b.a)-Number(!!a.a));
@@ -64,7 +66,7 @@ export class Duel{
   active.forEach((e,j)=>{
    if(e.dead)return;Object.assign(e,next[j]);e.age+=dt;e.travel=Math.min(e.s.range,e.travel+e.s.speed*dt);
    if(e.travel>=e.s.range){
-    const target=this.fighters[1-e.i],radius=e.form==='bolt'?0:e.s.radius*(e.form==='wave'?2.1:1.6);
+    const target=this.fighters[1-e.i],radius=e.form==='bolt'?0:e.form==='wave'?e.s.range:e.s.radius*1.6;
     if(radius&&Math.hypot(e.x-target.x,e.y-target.y+20)<=radius+8)this.hit(e,1-e.i);
     this.events.push({type:'fade',x:e.x,y:e.y,radius});e.dead=true;
    }

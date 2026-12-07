@@ -14,15 +14,15 @@ function paletteMap(name){
 }
 // Use the artist's ramp options where available. Post-coloring also covers fixed-color effects.
 export class Visual {
- constructor(mod,palette='original'){
-  this.mod=mod;this.palette=palette;const m=mod.meta;
+ constructor(mod,palette='original',parameters={}){
+  this.mod=mod;this.palette=palette;this.parameters=parameters;const m=mod.meta;
   this.frame=createFrame(...m.size);this.canvas=document.createElement('canvas');
   [this.canvas.width,this.canvas.height]=m.size;this.ctx=this.canvas.getContext('2d');
   this.img=this.ctx.createImageData(...m.size);
   this.reset();
  }
  reset(){
-  const m=this.mod.meta;this.fx=createFx(this.mod,{x:m.origin[0],y:m.origin[1],...(PAL[this.palette]?{palette:PAL[this.palette]}:{})});
+  const m=this.mod.meta;this.fx=createFx(this.mod,{x:m.origin[0],y:m.origin[1],...this.parameters,...(PAL[this.palette]?{palette:PAL[this.palette]}:{})});
   this.last=-1;
  }
  render(t){

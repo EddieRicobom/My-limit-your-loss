@@ -6,7 +6,7 @@ import {Duel} from './duel.js';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const defaults=['fire/fireball','ice/frost-nova'], key='limit-loss.duels.v1';
 const cleanBuild=b=>({palette:b?.palette in PAL?b.palette:'original',focus:['power','size','range'].includes(b?.focus)?b.focus:'power',
- limits:limits.map(x=>x[0]).filter(id=>Array.isArray(b?.limits)&&b.limits.includes(id))});
+ limits:limits.map(x=>x[0]).filter(id=>Array.isArray(b?.limits)&&b.limits.includes(id)),parameters: b?.parameters && typeof b.parameters==='object' ? b.parameters : {}});
 let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
 const profiles=defaults.map((fallback,i)=>{
  const p=saved.profiles?.[i]||{};return {id:catalog[p.id]?p.id:fallback,mage:p.mage===0||p.mage===1?p.mage:i,
@@ -103,7 +103,7 @@ const pn='Fogo,Brasa,Lava,Fumaça,Poeira,Gelo,Água,Elétrica,Voltaica,Veneno,Sa
 Object.keys(PAL).forEach((p,i)=>palette.add(new Option(pn[i],p)));
 limits.forEach(([id,title,desc])=>{const label=document.createElement('label');label.innerHTML='<input type="checkbox"><span><b></b><small></small></span>';
  label.querySelector('input').value=id;label.querySelector('b').textContent=title;label.querySelector('small').textContent=desc;$('#limits').append(label)});
-function draft(){return {palette:palette.value,focus:$('#focus').value,limits:all('#limits input:checked').map(v=>v.value)}}
+function draft(){return {palette:palette.value,focus:$('#focus').value,limits:all('#limits input:checked').map(v=>v.value),parameters:Object.fromEntries(all('#parameters input').map(input=>[input.name,Number(input.value)]))}}
 function stats(){
  const b=draft(),s=buildStats(catalog[ui.edit],b);$('#stats').replaceChildren();
  for(const [k,v] of [['Poder',s.damage],['Raio',s.radius+' px'],['Alcance',s.range+' px'],['Voo',s.speed+' px/s']]){
@@ -112,13 +112,13 @@ function stats(){
  $('#equip').disabled=blocked||unsafe;$('#equip').textContent=blocked?'Exaurida nesta rodada':unsafe?'Vida insuficiente':'Equipar magia';
 }
 async function setPreview(){
- const id=ui.edit,pal=palette.value;preview=null;const mod=await loadEffect(id);
- if(ui.edit===id&&palette.value===pal)preview={v:new Visual(mod,pal),start:wall};
+ const id=ui.edit,pal=palette.value,parameters=draft().parameters;preview=null;const mod=await loadEffect(id);
+ if(ui.edit===id&&palette.value===pal)preview={v:new Visual(mod,pal,parameters),start:wall};
 }
 function edit(id){
  if(!editable())return;ui.edit=id;const sp=catalog[id],b=own().book[id]??emptyBuild();palette.value=b.palette;$('#focus').value=b.focus;
- all('#limits input').forEach(x=>x.checked=b.limits.includes(x.value));$('#spell-title').textContent=sp.name;$('#kind').textContent=schools[sp.school][0]+' · '+forms[sp.form];
- stats();$('#editor').showModal();setPreview().catch(loadError);
+ all('#limits input').forEach(x=>{x.checked=b.limits.includes(x.value);if(x.value==='slow')x.closest('label').querySelector('small').textContent=sp.form==='bolt'?'Reduza em 40% a velocidade de voo.':'Aumente em 67% o tempo de preparação.';if(x.value==='short')x.closest('label').querySelector('small').textContent=sp.form==='wave'?'Reduza o alcance da onda em 38%.':'Sacrifique 38% da distância máxima.'});$('#spell-title').textContent=sp.name;$('#kind').textContent=schools[sp.school][0]+' · '+forms[sp.form];
+ stats();$('#editor').showModal();loadEffect(id).then(mod=>{if(ui.edit!==id)return;const container=$('#parameters');container.replaceChildren();for(const [key,value] of Object.entries(mod.meta.options||{})){if(typeof value!=='number'||key==='seed'||!Number.isFinite(value)||value<=0)continue;const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output');label.textContent=key+' ';input.type='range';input.name=key;input.min=String(value*.5);input.max=String(value*1.5);input.step=String(Math.max(value/20,.01));input.value=String(Math.max(value*.5,Math.min(value*1.5,Number(b.parameters?.[key]??value))));output.textContent=Number(input.value).toFixed(2);input.oninput=()=>{output.textContent=Number(input.value).toFixed(2);setPreview().catch(loadError)};label.append(input,output);container.append(label)}setPreview().catch(loadError)}).catch(loadError);
 }
 $('#editor').onclose=()=>{ui.edit=null;preview=null};$('#editor').onchange=e=>{stats();if(e.target===palette)setPreview().catch(loadError)};
 $('#equip').onclick=()=>{const p=own();p.id=ui.edit;p.book[ui.edit]=draft();save();$('#editor').close();sync();renderBook()};

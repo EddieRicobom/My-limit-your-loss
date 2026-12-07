@@ -7,3 +7,5 @@
 .conceal #setup,.conceal #cards,.conceal .filters,.conceal .pager{visibility:hidden}.conceal .stage canvas,.conceal .hud{visibility:hidden}.result{background:#11121a69}.conceal .result{background:#191b24}.subtle{font-size:11px;padding:5px 6px;margin-top:6px;color:#bcb6a9;background:transparent;border:0}.control-strip{min-height:35px;align-content:center;color:#c4bfb6;font-size:12px}.panel-title:after{content:'';margin-left:auto;width:56px;height:11px;background:url(./assets/filigree.png) center/contain no-repeat;opacity:.68}
 
 .pact-summary{color:#b6aba0;font-size:11px;line-height:1.45;margin:12px 0 0}#revealed>div{border-bottom:1px solid var(--line);padding:14px 0}#revealed small,#revealed b,#revealed span{display:block}#revealed small{color:var(--gold);font-size:10px}#revealed b{font:20px Georgia;margin:5px 0}#revealed span{font-size:12px;color:var(--dim);margin:3px 0}
+
+#parameters label{display:flex;align-items:center;gap:8px;font-size:12px;color:#c7c2bb;margin:8px 0}#parameters input{flex:1;min-width:40px;accent-color:#d0ac70}#parameters output{width:45px;text-align:right}
