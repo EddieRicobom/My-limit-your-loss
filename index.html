@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111315"><title>My Limit, Your Loss • Arena</title>
+<link rel="icon" href="./assets/sigil.png"><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header><div class="headwrap"><a class="brand" href="#arena"><span class="crest" aria-hidden="true">⚔</span><span>My Limit<span class="brand2">Your Loss</span></span></a>
+<nav aria-label="Navegação"><a class="active" href="#arena">Arena</a><a href="#grimorio">Grimório</a><button id="help">Controles</button></nav>
+<button class="sound" id="sound" aria-pressed="false">♫ <span>Som desligado</span></button></div></header>
+<main>
+<section id="arena"><div class="heading"><div><p class="kicker"><i></i> CAMPO DE BATALHA</p><h1>Arena de duelos</h1></div><span class="status" id="status" role="status">Preparação</span></div>
+<div class="layout"><article class="stage-panel">
+<div class="stage"><canvas id="field" width="640" height="324" aria-label="Arena do Eclipse, campo de duelo" tabindex="0"></canvas>
+<div class="hud"><div><span id="name0">J1 · Aprendiz</span><div class="bar"><b id="hp0"></b></div></div><strong>VS</strong><div><span id="name1">Bot · Arcanista</span><div class="bar red"><b id="hp1"></b></div></div></div>
+<div id="result" class="result" hidden></div></div>
+<div class="stage-foot"><div class="arena-emblem">✧</div><div><small>LOCAL DO DUELO</small><h2>Santuário do Eclipse</h2></div><span class="round" id="round">Rodada 1</span></div>
+<div class="control-strip" id="battlelog" aria-live="polite">Escolha sua magia e os limites para a primeira rodada.</div>
+</article>
+<aside><div class="panel-title"><img src="./assets/sigil.png" alt=""><h2 id="panelTitle">Preparar duelo</h2></div>
+<fieldset id="setup"><legend class="sr">Configuração do duelo</legend>
+<label>Modo de combate</label><div class="seg" id="modes"><button data-mode="bot" aria-pressed="true">PvE · Bot</button><button data-mode="local" aria-pressed="false">PvP · Local</button></div>
+<label>Mago do turno</label><div class="mages"><button data-mage="0"><span class="portrait m0"></span>Aprendiz</button><button data-mage="1"><span class="portrait m1"></span>Arcanista</button></div>
+<label>Magia equipada</label><button id="equipped"><canvas width="52" height="38"></canvas><span><b></b><small></small></span><em>✎</em></button><label>Trajetória</label><div id="lanes" class="seg"><button data-lane="direct">→ Direta</button><button data-lane="arc">⌒ Em arco</button></div><p id="pactSummary" class="pact-summary"></p></fieldset><div id="revealed" hidden></div>
+<button id="start" class="primary"><span>⚔</span> Confirmar magia</button><button id="reset" class="subtle" hidden>Recomeçar duelo</button></aside></div></section>
+<section id="grimorio"><div class="heading book-heading"><div><p class="kicker"><i></i> ARSENAL ARCANO</p><h2>Grimório de magias</h2></div><span class="count" id="count"></span></div>
+<div class="filters"><div class="tabs" id="tabs"></div><input type="search" id="query" placeholder="Buscar magia…" aria-label="Buscar magia"><select id="school" aria-label="Filtrar por escola"></select></div>
+<div id="cards"></div><footer class="pager"><button id="prev" aria-label="Página anterior">←</button><span id="page"></span><button id="next" aria-label="Próxima página">→</button></footer></section>
+</main>
+<dialog id="editor"><form method="dialog" class="modal-head"><span class="kicker">GRIMÓRIO</span><button aria-label="Fechar">×</button></form><div class="editor-body"><div class="spell-title"><canvas id="preview" width="90" height="70"></canvas><div><small id="kind"></small><h2 id="spell-title"></h2></div></div>
+<div class="edit-row"><label>Paleta<select id="palette"></select></label><label>Concentrar bônus em<select id="focus"><option value="power">Poder</option><option value="size">Tamanho</option><option value="range">Alcance</option></select></label></div>
+<h3>Pacto de limites</h3><p class="hint">Cada restrição fortalece a magia. O foco escolhido recebe o maior bônus.</p><div id="limits"></div><div id="stats"></div><button class="primary" id="equip">Equipar magia</button></div></dialog>
+<dialog id="guide"><form method="dialog" class="modal-head"><span class="kicker">ARENA</span><button aria-label="Fechar">×</button></form><div class="editor-body"><h2>Controles do duelo</h2><p>Reduza a vida do rival a zero. Cada rodada começa com duas escolhas secretas. Depois, as duas magias partem no mesmo instante.</p><p><b>Preparação</b> · Escolha um mago no primeiro turno. Em cada rodada, abra o grimório, ajuste a magia e seus limites, escolha a trajetória e confirme.</p><p><b>Choque</b> · Magias que se tocam disputam poder. Uma diferença de até 10% anula ambas. Acima disso, a mais forte segue com o poder que sobrou. Arcos diferentes podem deixar as duas passar.</p><p><b>Alcance</b> · Ondas e selos explodem no fim do percurso. Projéteis se dissipam. A abertura entre os magos é de 180 px.</p><p><b>PvP local</b> · Passe a tela ao próximo jogador quando solicitado. No PvE, o bot escolhe sua magia em segredo.</p></div></dialog>
+<script type="module" src="./src/main.js"></script></body></html>

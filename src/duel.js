@@ -1,0 +1,77 @@
+import {catalog,buildStats} from './spells.js';
+export const positions=[230,410], floor=243;
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+// Earliest contact of two moving circles over the current simulation interval.
+export function contact(a,b,c,d,r){
+ const x=a.x-c.x,y=a.y-c.y,dx=b.x-a.x-d.x+c.x,dy=b.y-a.y-d.y+c.y;
+ const k=x*x+y*y-r*r;if(k<=0)return 0;
+ const speed=dx*dx+dy*dy,projection=x*dx+y*dy,disc=projection*projection-speed*k;
+ if(!speed||disc<0)return Infinity;
+ const t=(-projection-Math.sqrt(disc))/speed;return t>=0&&t<=1?t:Infinity;
+}
+export function fighter(load,i){
+ const spell=catalog[load.id];return {spell,build:load.build,mage:load.mage,x:positions[i],y:floor,
+  face:i?-1:1,hp:100,flash:0,swing:0,stats:buildStats(spell,load.build),blocked:null};
+}
+export class Duel{
+ constructor(loads,bot){this.fighters=loads.map(fighter);this.bot=bot;this.spells=[];this.events=[];this.round=0;this.winner=null;this.finished=true}
+ startRound(loads){
+  if(this.winner!==null||!this.finished)return false;
+  const picks=loads.map((l,i)=>({...fighter(l,i),lane:l.lane}));
+  if(picks.some((p,i)=>this.fighters[i].hp<=p.stats.blood||this.fighters[i].blocked===p.spell.id))return false;
+  this.round++;this.finished=false;this.spells=[];this.events=[];this.tail=0;
+  picks.forEach((p,i)=>{
+   const f=this.fighters[i];Object.assign(f,{spell:p.spell,build:p.build,mage:p.mage,stats:p.stats});
+   f.hp-=p.stats.blood;f.swing=.47;f.blocked=p.stats.recovery?p.spell.id:null;
+   const x=f.x+f.face*14;this.spells.push({i,id:p.spell.id,form:p.spell.form,palette:p.build.palette,s:p.stats,
+    x,y:floor-20,start:x,dir:f.face,lane:p.lane,travel:0,age:0,power:p.stats.damage,dead:false});
+  });this.events.push({type:'cast'});return true;
+ }
+ point(e,d){
+  const span=Math.abs(positions[1]-positions[0])-28;
+  const lift=e.lane==='arc'?Math.sin(Math.PI*clamp(d/span,0,1))*61:0;
+  return {x:e.start+e.dir*d,y:floor-20-lift};
+ }
+ hit(e,target){
+  e.dead=true;this.fighters[target].hp=Math.max(0,this.fighters[target].hp-e.power);
+  this.fighters[target].flash=.23;
+  this.events.push({type:'hit',i:e.i,x:this.fighters[target].x,y:floor,damage:e.power,palette:e.palette});
+ }
+ tick(dt){
+  if(this.finished)return;
+  this.fighters.forEach(f=>{f.swing=Math.max(0,f.swing-dt);f.flash=Math.max(0,f.flash-dt)});
+  const active=this.spells.filter(e=>!e.dead);
+  const next=active.map(e=>this.point(e,Math.min(e.s.range,e.travel+e.s.speed*dt)));
+  const impacts=[];
+  active.forEach((e,j)=>{
+   const enemy=this.fighters[1-e.i],center={x:enemy.x,y:enemy.y-20};
+   const time=contact(e,next[j],center,center,8+e.s.radius);if(Number.isFinite(time))impacts.push({time,e});
+  });
+  if(active.length===2){
+   const [a,b]=active;const time=contact(a,next[0],b,next[1],a.s.radius+b.s.radius);
+   if(Number.isFinite(time))impacts.push({time,a,b});
+  }
+  impacts.sort((a,b)=>a.time-b.time||Number(!!b.a)-Number(!!a.a));
+  for(const hit of impacts){
+   if(hit.e){if(!hit.e.dead)this.hit(hit.e,1-hit.e.i);continue}
+   const {a,b,time}=hit;if(a.dead||b.dead)continue;
+   const x=(a.x+(next[0].x-a.x)*time+b.x+(next[1].x-b.x)*time)/2;
+   const y=(a.y+(next[0].y-a.y)*time+b.y+(next[1].y-b.y)*time)/2;
+   const delta=a.power-b.power,draw=Math.abs(delta)<=Math.max(a.power,b.power)*.10;
+   this.events.push({type:'clash',x,y,winner:draw?null:delta>0?0:1});
+   if(draw){a.dead=b.dead=true}else{const strong=delta>0?a:b,weak=delta>0?b:a;weak.dead=true;strong.power=Math.abs(delta)}
+  }
+  active.forEach((e,j)=>{
+   if(e.dead)return;Object.assign(e,next[j]);e.age+=dt;e.travel=Math.min(e.s.range,e.travel+e.s.speed*dt);
+   if(e.travel>=e.s.range){
+    const target=this.fighters[1-e.i],radius=e.form==='bolt'?0:e.s.radius*(e.form==='wave'?2.1:1.6);
+    if(radius&&Math.hypot(e.x-target.x,e.y-target.y+20)<=radius+8)this.hit(e,1-e.i);
+    this.events.push({type:'fade',x:e.x,y:e.y,radius});e.dead=true;
+   }
+  });
+  this.spells=this.spells.filter(e=>!e.dead);
+  if(!this.spells.length){this.tail+=dt;if(this.tail>.65){this.finished=true;const [a,b]=this.fighters;
+   if(!a.hp||!b.hp)this.winner=!a.hp&&!b.hp?'draw':!b.hp?0:1;
+  }}
+ }
+}
