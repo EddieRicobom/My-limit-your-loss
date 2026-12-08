@@ -39,7 +39,8 @@ export class Field{
    ring(ctx,p.x,p.y,18,4.5,accent+'a8');
    const row=p.swing>0?2:p.walk?1:0;
    const f=Math.floor(time*(p.walk||p.swing?10:4))%8;
-   ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.scale(-p.face,1);
+   ctx.save();const punch=game.spells.find(e=>e.i===i&&e.form==='punch');
+   ctx.translate(Math.round(punch?punch.x-p.face*15:p.x),Math.round(p.y));ctx.scale(-p.face,1);
    if(p.flash>.02)ctx.filter='brightness(2.0)';
    if(mages.naturalWidth)ctx.drawImage(mages,f*32,(p.mage*3+row)*32,32,32,-29,-46,58,58);ctx.restore();
    ctx.font='bold 8px monospace';ctx.textAlign='center';ctx.fillStyle='#161923';ctx.fillRect(p.x-10,p.y-52,20,11);ctx.fillStyle=accent;

@@ -19,7 +19,11 @@ export const limits=[
  ['recovery','Magia exaurida','Esta magia fica indisponível na rodada seguinte.'],
  ['exposed','Guarda aberta','Receba 50% a mais de dano nesta rodada.'],
  ['backlash','Recuo arcano','Se a magia não acertar o rival, sofra 12 de dano.'],
- ['fragile','Feitiço frágil','Seu poder conta pela metade no choque entre magias.']
+ ['fragile','Feitiço frágil','Seu poder conta pela metade no choque entre magias.'],
+ ['coin','Cara ou silêncio','Cara libera a ação. Coroa cancela o lançamento e conta como erro.'],
+ ['half','Tudo ou nada','Ao errar, perca metade dos PV restantes, arredondada para cima.'],
+ ['boltOnly','Disciplina do projétil','Só permite cartas de projétil. Como voto, restringe também as próximas mãos.'],
+ ['fist','Punho solitário','Abandone a magia escolhida e avance com um soco de poder base 32. Como voto, só poderá socar.']
 ];
 export const emptyBuild=()=>({palette:'original',focus:'power',limits:[]});
 export const catalog=Object.fromEntries(Object.entries(names).map(([id,name])=>{
@@ -29,13 +33,14 @@ export const catalog=Object.fromEntries(Object.entries(names).map(([id,name])=>{
  return [id,{id,name,school,form,meta:m}];
 }));
 export function buildStats(spell,build){
- const m=spell.meta, picks=build.limits, n=picks.length, form=spell.form;
+ const m=spell.meta, picks=build.limits, n=picks.length+(build.vows?.length||0), form=spell.form;
  const bonus=key=>1+n*(build.focus===key?.26:.085);
- const size=m.size[0], dur=m.duration;
- const baseRadius=form==='wave'?13:form==='seal'?10:6;
- const reach=form==='wave'?142:form==='seal'?165:184;
+ const punch=picks.includes('fist');
+ const size=punch?96:m.size[0], dur=punch?1:m.duration;
+ const baseRadius=punch?10:form==='wave'?13:form==='seal'?10:6;
+ const reach=punch?178:form==='wave'?142:form==='seal'?165:184;
  return {
-  damage:Math.round((13+Math.min(8,dur*1.7)+(form==='wave'?3:0))*bonus('power')),
+  damage:Math.round((picks.includes('fist')?32:13+Math.min(8,dur*1.7)+(form==='wave'?3:0))*bonus('power')),
   radius:Math.round((baseRadius+Math.min(7,size/52))*bonus('size')),
   range:Math.round((reach+Math.min(46,size*.13))*bonus('range')*(picks.includes('short')?.62:1)),
   speed:Math.round((114+Math.min(58,67/Math.max(.5,dur)))*(picks.includes('slow')?.60:1)),

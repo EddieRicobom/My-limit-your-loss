@@ -4,13 +4,11 @@ RPG de arena em pixel art para navegador. Jogue contra um bot ou dispute um duel
 
 ## Como funciona
 
-1. Escolha o mago e pesquise entre 244 magias de 21 escolas. Abra uma carta para testar a animação, escolher a paleta e definir um pacto.
-2. Cada limite adiciona poder, raio e alcance. O atributo escolhido como foco recebe o maior bônus. Magia lenta, alcance selado, preço de sangue e exaustão alteram as regras da batalha. O editor mostra os valores finais.
-3. Escolha uma trajetória direta ou em arco. No PvP, confirme e passe a tela. A segunda pessoa escolhe em segredo.
-4. As magias partem no mesmo passo da simulação. Se colidirem, uma diferença de poder de até 10% anula ambas. Caso contrário, a vencedora segue com a diferença de poder. Trajetórias diferentes podem causar dois acertos na mesma rodada. Ondas e selos têm impacto em área quando atingem o alcance máximo.
-5. Prepare outra magia no turno seguinte até um mago chegar a zero de vida. Um nocaute duplo termina em empate.
+Cada jogador escolhe três escolas e compra cinco magias e seis condições por rodada. As cartas saem de montes individuais embaralhados e o descarte volta ao monte ao esgotar. O bot segue a mesma compra.
 
-As configurações de cada jogador ficam salvas no navegador. O combate roda inteiramente no cliente.
+Abra uma magia da mão para escolher paleta, foco e condições. Cada carta pode valer só para o lançamento ou virar um voto que dura até o fim do duelo e contribui em dobro para o bônus. Os votos entram em vigor quando as escolhas secretas são reveladas. Uma rodada pode ser passada por 4 PV. Um novo duelo limpa os votos e os montes.
+
+Cara ou silêncio pode cancelar a ação. Tudo ou nada cobra metade da vida restante ao errar. Disciplina do projétil exige uma carta de projétil. Punho solitário substitui a magia por um soco de poder base 32. As duas disciplinas são incompatíveis.
 
 ## Executar
 
