@@ -13,7 +13,7 @@ export const schools = {
 export const forms={bolt:'Projétil',seal:'Selo',wave:'Onda'};
 export const featured=['fire/fireball','ice/frost-nova','lightning/chain-lightning','shadow/void-orb','nature/poison-cloud','holy/smite'];
 export const limits=[
- ['slow','Magia lenta','Reduza em 40% a velocidade de voo.'],
+ ['slow','Magia lenta','Projéteis e socos viajam 40% mais devagar. Ondas e selos levam mais tempo para detonar.'],
  ['short','Alcance selado','Sacrifique 38% da distância máxima.'],
  ['blood','Preço de sangue','Gaste 8 de vida ao lançar. Exige pelo menos 9 de vida.'],
  ['recovery','Magia exaurida','Esta magia fica indisponível na rodada seguinte.'],
@@ -22,8 +22,11 @@ export const limits=[
  ['fragile','Feitiço frágil','Seu poder conta pela metade no choque entre magias.'],
  ['coin','Cara ou silêncio','Cara libera a ação. Coroa cancela o lançamento e conta como erro.'],
  ['half','Tudo ou nada','Ao errar, perca metade dos PV restantes, arredondada para cima.'],
- ['boltOnly','Disciplina do projétil','Só permite cartas de projétil. Como voto, restringe também as próximas mãos.'],
- ['fist','Punho solitário','Abandone a magia escolhida e avance com um soco de poder base 32. Como voto, só poderá socar.']
+ ['boltOnly','Disciplina do projétil','Só permite cartas de projétil. Como voto, só projéteis da sua mão podem ser lançados.'],
+ ['fist','Punho solitário','Abandone a magia escolhida e avance com um soco de poder base 32. Como voto, só poderá socar.'],
+ ['channel','Concentração quebradiça','Canalize por mais 1,15 s. Um acerto inimigo durante essa espera interrompe a magia e conta como erro.'],
+ ['duelist','Desafio ao rival','Se atingir o mago sem antes vencer um choque, cause apenas metade do dano.'],
+ ['fracture','Ruptura do vínculo','Cada choque da sua magia custa 6 PV, mesmo se você vencer.']
 ];
 export const emptyBuild=()=>({palette:'original',focus:'power',limits:[]});
 export const catalog=Object.fromEntries(Object.entries(names).map(([id,name])=>{
@@ -40,6 +43,7 @@ export function buildStats(spell,build){
  const baseRadius=punch?10:form==='wave'?13:form==='seal'?10:6;
  const reach=punch?178:form==='wave'?142:form==='seal'?165:184;
  return {
+  castTime:picks.includes('channel')?1.55:.4,
   damage:Math.round((picks.includes('fist')?32:13+Math.min(8,dur*1.7)+(form==='wave'?3:0))*bonus('power')),
   radius:Math.round((baseRadius+Math.min(7,size/52))*bonus('size')),
   range:Math.round((reach+Math.min(46,size*.13))*bonus('range')*(picks.includes('short')?.62:1)),

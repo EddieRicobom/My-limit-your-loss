@@ -34,12 +34,13 @@ export class Duel{
    if(p.pass){f.hp=Math.max(0,f.hp-4);f.blocked=null;f.hitEnemy=true;f.stats={};this.events.push({type:'pass',i});return}
    f.vows=p.build.vows;
    const punch=p.build.limits.includes('fist');
-   f.hp-=p.stats.blood;f.hitEnemy=false;f.swing=.47;f.blocked=p.stats.recovery?(punch?'fist':p.spell.id):null;
+   f.hp-=p.stats.blood;f.hitEnemy=false;f.swing=0;f.blocked=p.stats.recovery?(punch?'fist':p.spell.id):null;
    if(p.build.limits.includes('coin')){
     const failed=Math.random()<.5;this.events.push({type:'coin',i,failed});if(failed)return;
    }
+   f.swing=p.stats.castTime+.24;
    const x=f.x+f.face*14;this.spells.push({i,id:punch?'impacts/blunt-hit':p.spell.id,form:punch?'punch':p.spell.form,palette:p.build.palette,parameters:p.build.parameters||{},s:p.stats,
-    x:!punch&&p.spell.form==='seal'?x+f.face*Math.min(p.stats.range,152):x,y:floor-20,start:x,dir:f.face,lane:p.lane,travel:0,age:0,power:p.stats.damage,dead:false});
+    x:!punch&&p.spell.form==='seal'?x+f.face*Math.min(p.stats.range,152):x,y:floor-20,start:x,dir:f.face,lane:p.lane,delay:p.stats.castTime,initialDelay:p.stats.castTime,wonClash:false,travel:0,age:0,power:p.stats.damage,dead:false});
   });this.events.push({type:'cast'});return true;
  }
  point(e,d){
@@ -52,14 +53,20 @@ export class Duel{
  }
  hit(e,target){
   e.dead=true;const victim=this.fighters[target];
-  const damage=Math.round(e.power*(victim.stats.exposed?1.5:1));
+  const unchallenged=this.fighters[e.i].build.limits.includes('duelist')&&!e.wonClash;
+  const damage=Math.max(1,Math.round(e.power*(unchallenged?.5:1)*(victim.stats.exposed?1.5:1)));
+  const channel=this.spells.find(sp=>sp.i===target&&!sp.dead&&sp.delay>0);
+  if(channel&&victim.build.limits.includes('channel')){
+   channel.dead=true;victim.swing=0;this.events.push({type:'interrupted',i:target,x:victim.x,y:victim.y});
+  }
   victim.hp=Math.max(0,victim.hp-damage);victim.flash=.23;this.fighters[e.i].hitEnemy=true;
   this.events.push({type:'hit',i:e.i,x:victim.x,y:floor,damage,palette:e.palette});
  }
  tick(dt){
   if(this.finished)return;
   this.fighters.forEach(f=>{f.swing=Math.max(0,f.swing-dt);f.flash=Math.max(0,f.flash-dt)});
-  const active=this.spells.filter(e=>!e.dead);
+  for(const e of this.spells)e.delay=Math.max(0,e.delay-dt);
+  const active=this.spells.filter(e=>!e.dead&&e.delay===0);
   const next=active.map(e=>this.point(e,Math.min(e.s.range,e.travel+e.s.speed*dt)));
   const impacts=[];
   active.forEach((e,j)=>{
@@ -74,12 +81,22 @@ export class Duel{
   for(const hit of impacts){
    if(hit.e){if(!hit.e.dead)this.hit(hit.e,1-hit.e.i);continue}
    const {a,b,time}=hit;if(a.dead||b.dead)continue;
-   const x=(a.x+(next[0].x-a.x)*time+b.x+(next[1].x-b.x)*time)/2;
-   const y=(a.y+(next[0].y-a.y)*time+b.y+(next[1].y-b.y)*time)/2;
+   const radius=e=>e.form==='wave'?e.travel:e.s.radius;
+   const share=radius(a)/Math.max(1,radius(a)+radius(b));
+   const ax=a.x+(next[0].x-a.x)*time,ay=a.y+(next[0].y-a.y)*time;
+   const bx=b.x+(next[1].x-b.x)*time,by=b.y+(next[1].y-b.y)*time;
+   const x=ax+(bx-ax)*share,y=ay+(by-ay)*share;
    const powerA=a.power*(a.s.fragile?.5:1),powerB=b.power*(b.s.fragile?.5:1);
    const delta=powerA-powerB,draw=Math.abs(delta)<=Math.max(powerA,powerB)*.10;
+   for(const spell of [a,b]){
+    const owner=this.fighters[spell.i];
+    if(owner.build.limits.includes('fracture')){
+     owner.hp=Math.max(0,owner.hp-6);
+     this.events.push({type:'fracture',i:spell.i,damage:6});
+    }
+   }
    this.events.push({type:'clash',x,y,winner:draw?null:delta>0?0:1});
-   if(draw){a.dead=b.dead=true}else{const strong=delta>0?a:b,weak=delta>0?b:a;weak.dead=true;strong.power=Math.max(1,Math.round(Math.abs(delta)))}
+   if(draw){a.dead=b.dead=true}else{const strong=delta>0?a:b,weak=delta>0?b:a;weak.dead=true;strong.wonClash=true;strong.power=Math.max(1,Math.round(Math.abs(delta)))}
   }
   active.forEach((e,j)=>{
    if(e.dead)return;Object.assign(e,next[j]);e.age+=dt;e.travel=Math.min(e.s.range,e.travel+e.s.speed*dt);

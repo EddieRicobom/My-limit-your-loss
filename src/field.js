@@ -1,14 +1,71 @@
-import {Visual} from './effects.js';
+import {Visual,PAL} from './effects.js';
 import {schools} from './spells.js';
 const getImage=src=>{const im=new Image();im.src=src;return im};
 const arena=getImage('./assets/arena.png'),mages=getImage('./assets/duelists.png');
 export const artReady=Promise.all([arena.decode(),mages.decode()]);
 const ring=(ctx,x,y,rx,ry,color)=>{ctx.strokeStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.stroke()};
+const tau=Math.PI*2;
+
+function caption(ctx,text,x,y,color){
+ ctx.font='bold 8px monospace';ctx.textAlign='center';
+ ctx.lineWidth=2.5;ctx.strokeStyle='#201a26';ctx.strokeText(text,x,y);
+ ctx.fillStyle=color;ctx.fillText(text,x,y);ctx.lineWidth=1;
+}
+
+function charge(ctx,e,color,name){
+ const progress=1-e.delay/e.initialDelay;
+ const radius=15-progress*10;
+ ctx.strokeStyle=color;ctx.lineWidth=1.4;
+ for(let i=0;i<3;i++){
+  const angle=progress*5+i*tau/3;
+  ctx.beginPath();ctx.arc(e.start,e.y,radius,angle,angle+1.35);ctx.stroke();
+  const distance=radius+7*(1-progress);
+  ctx.fillStyle=color;ctx.fillRect(e.start+Math.cos(angle)*distance-1,e.y+Math.sin(angle)*distance-1,2,2);
+ }
+ ctx.fillStyle='#fff4d2';ctx.fillRect(e.start-2,e.y-2,4,4);
+ ctx.font='bold 7px monospace';ctx.textAlign='center';
+ const width=Math.min(116,ctx.measureText(name).width+8);
+ ctx.fillStyle='#151521df';ctx.fillRect(e.start-width/2,e.y-51,width,11);
+ ctx.fillStyle=color;ctx.fillRect(e.start-width/2,e.y-41,width*progress,1);
+ ctx.fillStyle='#fff4e4';ctx.fillText(name,e.start,e.y-43,width-4);
+}
+
+function drawSpell(ctx,game,e,fx,color){
+ const progress=Math.min(1,e.travel/e.s.range),size=e.s.radius;
+ const duration=fx.mod.meta.duration;
+ fx.render(fx.mod.meta.loop?e.age+.13:duration*(.12+.78*progress));
+ if(e.form==='wave'){
+  const reach=Math.max(3,e.travel);
+  ctx.lineWidth=2;ring(ctx,e.start,e.y+10,reach,Math.max(2,Math.min(23,reach*.26)),color);
+  ctx.globalAlpha=.45;ring(ctx,e.start,e.y+10,reach*.91,Math.max(2,Math.min(20,reach*.22)),color);ctx.globalAlpha=1;
+  fx.paint(ctx,e.start,e.y,reach*2,Math.min(reach*1.7,74+size*2));
+ }else if(e.form==='seal'){
+  const radius=size*1.6;
+  ctx.globalAlpha=.55;ring(ctx,e.x,e.y+12,radius,5,color);ctx.globalAlpha=1;
+  ctx.lineWidth=2;ctx.strokeStyle=color;ctx.beginPath();
+  ctx.ellipse(e.x,e.y+12,radius+3,7,0,-Math.PI/2,-Math.PI/2+tau*progress);ctx.stroke();
+  const span=(48+size*4)*(.55+.45*progress);
+  fx.paint(ctx,e.x,e.y-3,span,span);
+ }else{
+  const length=Math.min(e.travel,e.form==='punch'?27:43);
+  for(let i=6;i>0;i--){
+   const from=game.point(e,e.travel-length*i/6),to=game.point(e,e.travel-length*(i-1)/6);
+   ctx.globalAlpha=(7-i)*.1;ctx.lineWidth=(7-i)*.9;
+   ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
+  }
+  ctx.globalAlpha=1;ctx.translate(e.x,e.y);ctx.scale(e.dir,1);
+  const ahead=game.point(e,e.travel+1);
+  ctx.rotate(Math.atan2(ahead.y-e.y,Math.abs(ahead.x-e.x)));
+  const span=(e.form==='punch'?35:50)+size*3;
+  fx.paint(ctx,0,0,span,span*.87);
+ }
+}
+
 export class Field{
- constructor(canvas){this.ctx=canvas.getContext('2d');this.modules={};this.visuals=new WeakMap();this.bursts=[];this.idleVisuals=[]}
- prepare(modules){this.modules=modules;this.visuals=new WeakMap();this.bursts=[];this.idleVisuals=[]}
+ constructor(canvas){this.ctx=canvas.getContext('2d');this.modules={};this.visuals=new WeakMap();this.bursts=[]}
+ prepare(modules){this.modules=modules;this.visuals=new WeakMap();this.bursts=[]}
  impact(e){this.bursts.push({...e,age:0})}
- render(game,time,dt,phase){
+ render(game,time,dt){
   const ctx=this.ctx;ctx.imageSmoothingEnabled=false;
   if(!arena.naturalWidth)return;
   // Frame the two duelists and the space where their spells meet.
@@ -24,22 +81,14 @@ export class Field{
    ctx.fillStyle=k<.5?'#ffd080':'#be835c';ctx.fillRect(x+Math.sin(k*6+i)*3,y-20-18*k,1,2);
    ctx.fillStyle='rgba(217,210,171,'+(.25+.18*Math.sin(i+time))+')';ctx.fillRect((i*211+Math.sin(time*.5+i)*4)%640,123+Math.sin(i*1.4+time*.3)*22,1,1);
   }
-  const waiting=phase==='ready';
-  if(waiting){
-   const p=game.fighters[0],m=this.modules[p.spell.id];
-   if(m){this.idleVisuals[0]??=new Visual(m,p.build.palette);
-    const fx=this.idleVisuals[0];fx.render((time*.7)%m.meta.duration);const k=(time*.37)%1;
-    const start=p.x+15,end=game.fighters[1].x-22;
-    if(k>.08&&k<.94)fx.paint(ctx,start+(end-start)*k,222-Math.sin(k*Math.PI)*14,51,35);
-   }
-  }
   for(let i=0;i<2;i++){
    const p=game.fighters[i],accent=i?'#e29d9a':'#8bdcd5';
    ctx.fillStyle='#1717258c';ctx.beginPath();ctx.ellipse(p.x,p.y,17,4,0,0,Math.PI*2);ctx.fill();
    ring(ctx,p.x,p.y,18,4.5,accent+'a8');
    const row=p.swing>0?2:p.walk?1:0;
-   const f=Math.floor(time*(p.walk||p.swing?10:4))%8;
-   ctx.save();const punch=game.spells.find(e=>e.i===i&&e.form==='punch');
+   const cast=game.spells.find(e=>e.i===i);
+   const f=p.swing>0?(cast?.delay>0?Math.min(4,Math.floor(5*(1-cast.delay/cast.initialDelay))):Math.min(7,5+Math.floor(3*(1-Math.min(1,p.swing/.24))))):Math.floor(time*(p.walk?10:4))%8;
+   ctx.save();const punch=cast?.form==='punch'&&!cast.delay?cast:null;
    ctx.translate(Math.round(punch?punch.x-p.face*15:p.x),Math.round(p.y));ctx.scale(-p.face,1);
    if(p.flash>.02)ctx.filter='brightness(2.0)';
    if(mages.naturalWidth)ctx.drawImage(mages,f*32,(p.mage*3+row)*32,32,32,-29,-46,58,58);ctx.restore();
@@ -48,25 +97,37 @@ export class Field{
   }
   for(const e of game.spells){
    const mod=this.modules[e.id];if(!mod)continue;
-   let fx=this.visuals.get(e);if(!fx){fx=new Visual(mod,e.palette,e.parameters);this.visuals.set(e,fx)}
-   fx.render(mod.meta.loop?e.age+.13:mod.meta.duration*(.12+.73*Math.min(1,e.travel/e.s.range)));
-   const width=Math.max(90,e.s.radius*(e.form==='bolt'?7:8));
-   fx.paint(ctx,e.x,e.y,width,Math.max(75,e.s.radius*6),e.form==='bolt'&&e.dir<0?Math.PI:0);
-   ring(ctx,e.x,e.y,e.s.radius,e.s.radius,schools[game.fighters[e.i].spell.school][1]+'50');
+   const spell=game.fighters[e.i].spell;
+   const ramp=PAL[e.palette],color=ramp?ramp[Math.floor(ramp.length*.65)]:schools[spell.school][1];
+   ctx.save();
+   if(e.delay>0)charge(ctx,e,color,e.form==='punch'?'Soco':spell.name);
+   else{
+    let fx=this.visuals.get(e);if(!fx){fx=new Visual(mod,e.palette,e.parameters);this.visuals.set(e,fx)}
+    if(e.age<.22){
+     const k=e.age/.22;ctx.globalAlpha=1-k;ring(ctx,e.start,e.y,3+k*9,3+k*17,color);ctx.globalAlpha=1;
+    }
+    drawSpell(ctx,game,e,fx,color);
+   }
+   ctx.restore();
   }
   for(const b of this.bursts){
    b.age+=dt;
+   if(b.type==='interrupted'){
+    caption(ctx,'Interrompida',b.x,b.y-62-b.age*9,'#ffc1a8');continue;
+   }
    if(b.type==='fade'){if(b.radius)ring(ctx,b.x,b.y,Math.max(1,b.radius*Math.min(1,b.age*5)),Math.max(1,b.radius*Math.min(1,b.age*5)),'#d6bf947a');continue}
    if(b.type==='clash'){
     const k=Math.min(1,b.age/.40);ring(ctx,b.x,b.y,3+k*32,3+k*32,'rgba(255,225,155,'+(1-k)+')');
     for(let j=0;j<12;j++){const a=j*Math.PI/6;ctx.fillStyle=j%2?'#ffdf88':'#ffefdc';ctx.fillRect(b.x+Math.cos(a)*k*35,b.y+Math.sin(a)*k*31,3,2)}
+    const result=b.winner===null?'Anulação':(b.winner===0?'J1':game.bot?'Bot':'J2')+' atravessou';
+    caption(ctx,result,b.x,b.y-18-k*10,'#ffe8a9');
     continue;
    }
    const m=this.modules['impacts/hit-spark'];
-   if(m){b.fx??=new Visual(m,b.palette);b.fx.render(m.meta.duration*Math.min(.99,b.age/.39));b.fx.paint(ctx,b.x,b.y-19,46,40)}
+   if(m){b.fx??=new Visual(m,b.palette);b.fx.render(m.meta.duration*Math.min(.99,b.age/.40));b.fx.paint(ctx,b.x,b.y-19,64,56)}
    ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#28212a';ctx.fillStyle='#ffe3a6';
    ctx.strokeText('−'+b.damage,b.x,b.y-43-b.age*20);ctx.fillText('−'+b.damage,b.x,b.y-43-b.age*20);ctx.lineWidth=1;
   }
-  this.bursts=this.bursts.filter(b=>b.age<.42);ctx.restore();
+  this.bursts=this.bursts.filter(b=>b.age<(b.type==='hit'||b.type==='interrupted'?.63:.40));ctx.restore();
  }
 }

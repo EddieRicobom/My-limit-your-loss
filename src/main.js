@@ -79,7 +79,8 @@ function sync(){
   const nodes=ui.locked.map((l,i)=>{
    const row=document.createElement('div'),title=document.createElement('small'),name=document.createElement('b'),info=document.createElement('span'),pacts=document.createElement('span');
    title.textContent=player(i)+' · '+bodies[l.mage];name.textContent=l.pass?'Passou a rodada':l.build.limits.includes('fist')?'Soco':catalog[l.id].name;
-   info.textContent=(l.lane==='arc'?'Em arco':'Direta')+' · Poder '+buildStats(catalog[l.id],l.build).damage;
+   const form=l.build.limits.includes('fist')?'punch':catalog[l.id].form;
+   info.textContent=l.pass?'Custo de 4 PV':(form==='bolt'?(l.lane==='arc'?'Em arco':'Direta'):form==='punch'?'Corpo a corpo':forms[form])+' · Poder '+buildStats(catalog[l.id],l.build).damage;
    pacts.textContent=limits.filter(([id])=>l.build.limits.includes(id)).map(v=>v[1]).join(' · ')||'Sem limites';
    row.append(title,name,info,pacts);return row;
   });$('#revealed').replaceChildren(...nodes);
@@ -147,7 +148,7 @@ function draft(){
 }
 function stats(){
  const b=draft(),s=buildStats(catalog[ui.edit],b);$('#stats').replaceChildren();
- for(const [k,v] of [['Poder',s.damage],['Raio',s.radius+' px'],['Alcance',s.range+' px'],['Voo',s.speed+' px/s']]){
+ for(const [k,v] of [['Poder',s.damage],['Raio',s.radius+' px'],['Alcance',s.range+' px'],['Conjuração',s.castTime.toLocaleString('pt-BR')+' s'],['Velocidade',s.speed+' px/s']]){
  const el=document.createElement('span'),val=document.createElement('b');el.textContent=k;val.textContent=v;el.append(val);$('#stats').append(el)}
  const blocked=game.fighters[ui.turn].blocked===(b.limits.includes('fist')?'fist':ui.edit),illegal=b.limits.includes('boltOnly')&&(catalog[ui.edit].form!=='bolt'||b.limits.includes('fist')),unsafe=game.fighters[ui.turn].hp<=s.blood;
  const base=buildStats(catalog[ui.edit],emptyBuild());$('#riskSummary').textContent=b.limits.length ? 'Poder base '+base.damage+' → '+s.damage+' · '+b.limits.length+' condição(ões) · '+b.vows.length+' voto(s) até o fim do duelo' : 'Sem pactos ativos. Adicione riscos para fortalecer a magia.';
@@ -195,7 +196,7 @@ function prepare(){
  ui.phase='ready';overlay('');status('Turno de '+player(ui.turn));note('Escolha uma magia, defina seus limites e confirme a trajetória.');
  sync();renderBook();window.scrollTo(0,0);
 }
-function reset(){decks=[];hands=[];plans=[{},{}];ui.locked=[null,null];ui.turn=0;game=new Duel([selection(0),selection(1)],mode==='bot');field.bursts=[];field.idleVisuals=[];schoolPhase()}
+function reset(){decks=[];hands=[];plans=[{},{}];ui.locked=[null,null];ui.turn=0;game=new Duel([selection(0),selection(1)],mode==='bot');field.bursts=[];schoolPhase()}
 function schoolPhase(){ui.phase='schools';overlay('');status('Montagem do deck');note('Escolha três escolas para '+player(ui.turn)+'.');sync();renderBook()}
 $('#reset').onclick=reset;
 $('#pass').onclick=()=>confirmChoice(true);
@@ -224,6 +225,8 @@ function battleTick(dt){
   if(e.type==='clash'){tone(160,.24);ui.roundNotes.push(e.winner===null?'Choque! As duas magias se anularam.':'Choque! A magia de '+player(e.winner)+' atravessou.');field.impact(e)}
   if(e.type==='hit'){tone(94,.17);ui.roundNotes.push(player(1-e.i)+' sofreu '+e.damage+' de dano.');field.impact(e)}
   if(e.type==='coin')ui.roundNotes.push(player(e.i)+(e.failed?' tirou coroa e falhou.':' tirou cara e lançou.'));
+  if(e.type==='interrupted'){field.impact(e);ui.roundNotes.push('A concentração de '+player(e.i)+' foi quebrada.')}
+  if(e.type==='fracture')ui.roundNotes.push(player(e.i)+' perdeu 6 PV no choque.');
   if(e.type==='half')ui.roundNotes.push(player(e.i)+' perdeu '+e.damage+' PV por errar.');
   if(e.type==='pass')ui.roundNotes.push(player(e.i)+' passou e gastou 4 PV.');
   if(e.type==='backlash'){tone(75,.22);ui.roundNotes.push(player(e.i)+' sofreu '+e.damage+' de recuo arcano.')}
@@ -241,7 +244,7 @@ function battleTick(dt){
 function frame(ms){
  const dt=Math.max(0,Math.min(.08,(ms-last)/1000));last=ms;wall+=dt;
  if(ui.phase==='battle'){lag+=dt;while(lag>=1/120&&ui.phase==='battle'){battleTick(1/120);lag-=1/120}}
- if(ready)field.render(game,wall,dt,ui.phase==='ready'&&!game.round&&ui.turn===0?'ready':ui.phase==='ready'?'planning':ui.phase);
+ if(ready)field.render(game,wall,dt);
  if(preview&&$('#editor').open){const {v,start}=preview;v.render(((wall-start+.12)%v.mod.meta.duration));const ctx=$('#preview').getContext('2d');ctx.clearRect(0,0,90,70);v.paint(ctx,45,35,84,62)}
  requestAnimationFrame(frame);
 }

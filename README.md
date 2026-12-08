@@ -10,11 +10,13 @@ Abra uma magia da mão para escolher paleta, foco e condições. Cada carta pode
 
 Cara ou silêncio pode cancelar a ação. Tudo ou nada cobra metade da vida restante ao errar. Disciplina do projétil exige uma carta de projétil. Punho solitário substitui a magia por um soco de poder base 32. As duas disciplinas são incompatíveis.
 
+Os dois magos iniciam a conjuração juntos. Concentração quebradiça aumenta o preparo de 0,4 s para 1,55 s e um acerto nesse intervalo interrompe o lançamento. Desafio ao rival reduz pela metade o dano ao mago se a magia ainda não venceu um choque. Ruptura do vínculo cobra 6 PV de quem lançou a magia a cada choque.
+
 ## Executar
 
 Na raiz do repositório, execute `python -m http.server 8000` e abra http://localhost:8000. Os módulos e imagens usam caminhos relativos, inclusive no subdiretório de um site do GitHub Pages.
 
-Execute `node --test tests/duel.test.mjs` com Node 22.7+ para verificar as colisões, os pactos, os empates e o catálogo.
+Execute `node --test tests/*.test.mjs` com Node 22.7+ para verificar as colisões, os pactos, os empates e o catálogo.
 
 ## Arte e efeitos
 
