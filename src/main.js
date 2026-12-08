@@ -87,7 +87,9 @@ function sync(){
  const start=$('#start');start.disabled=busy||!ready||ui.phase==='battle';
  start.textContent={schools:'Confirmar deck de '+player(ui.turn),ready:'⚔  Confirmar magia',handoff:'Iniciar turno de '+player(ui.turn),battle:'Magias em combate',between:'Preparar próxima rodada',over:'Novo duelo'}[ui.phase];
  if(configuring)start.disabled=!ready||chosenSchools[ui.turn].length!==3;
- const vows=gameVows(ui.turn);$('#oaths').textContent=vows.length?'Votos ativos · '+limits.filter(l=>vows.includes(l[0])).map(l=>l[1]).join(' · '):'Sem voto permanente';
+ const vows=gameVows(ui.turn);
+ const applied=limits.filter(([id])=>build.limits.includes(id)).map(([id,name])=>name+' ('+(vows.includes(id)?'voto ativo':build.vows.includes(id)?'novo voto':'só agora')+')');
+ $('#oaths').textContent=applied.length?applied.join(' · '):'Sem limitações nesta rodada';
  if(prep()&&build.limits.includes('boltOnly')&&(sp.form!=='bolt'||build.limits.includes('fist'))){start.disabled=true;start.textContent='Escolha um projétil ou passe'}
  else if(prep()&&game.fighters[ui.turn].blocked===(build.limits.includes('fist')?'fist':p.id)){start.disabled=true;start.textContent='Magia exaurida · escolha outra'}
  else if(prep()&&game.fighters[ui.turn].hp<=buildStats(sp,selection(ui.turn).build).blood){start.disabled=true;start.textContent='Vida insuficiente para o pacto'}
@@ -127,9 +129,9 @@ all('nav a').forEach(a=>a.onclick=()=>{all('nav a').forEach(x=>x.classList.toggl
 const palette=$('#palette');palette.add(new Option('Original','original'));
 const pn='Fogo,Brasa,Lava,Fumaça,Poeira,Gelo,Água,Elétrica,Voltaica,Veneno,Sagrada,Cura,Arcana,Sombra,Sangue,Terra,Pedra,Ouro,Folha,Madeira,Metal,Osso,Neon,Cibernética,Matrix,Doce,Noite'.split(',');
 Object.keys(PAL).forEach((p,i)=>palette.add(new Option(pn[i],p)));
-function renderConditions(){
+function renderConditions(plan){
  const holder=$('#limits');holder.replaceChildren();
- const vows=gameVows(ui.turn),plan=plans[ui.turn];
+ const vows=gameVows(ui.turn);
  for(const id of new Set([...vows,...hands[ui.turn].conditions])){
   const [,title,desc]=limits.find(l=>l[0]===id);
   const label=document.createElement('label'),text=document.createElement('span'),name=document.createElement('b'),hint=document.createElement('small'),select=document.createElement('select');
@@ -149,19 +151,26 @@ function stats(){
  const el=document.createElement('span'),val=document.createElement('b');el.textContent=k;val.textContent=v;el.append(val);$('#stats').append(el)}
  const blocked=game.fighters[ui.turn].blocked===(b.limits.includes('fist')?'fist':ui.edit),illegal=b.limits.includes('boltOnly')&&(catalog[ui.edit].form!=='bolt'||b.limits.includes('fist')),unsafe=game.fighters[ui.turn].hp<=s.blood;
  const base=buildStats(catalog[ui.edit],emptyBuild());$('#riskSummary').textContent=b.limits.length ? 'Poder base '+base.damage+' → '+s.damage+' · '+b.limits.length+' condição(ões) · '+b.vows.length+' voto(s) até o fim do duelo' : 'Sem pactos ativos. Adicione riscos para fortalecer a magia.';
- $('#equip').disabled=illegal||blocked||unsafe;$('#equip').textContent=illegal?'Disciplina exige um projétil':blocked?'Exaurida nesta rodada':unsafe?'Vida insuficiente':'Equipar magia';
+ $('#equip').disabled=illegal||blocked||unsafe;$('#equip').textContent=illegal?'Disciplina exige um projétil':blocked?'Exaurida nesta rodada':unsafe?'Vida insuficiente':'Salvar magia e limitações';
 }
 async function setPreview(){
  const id=ui.edit,pal=palette.value,parameters=draft().parameters;preview=null;const mod=await loadEffect(id);
  if(ui.edit===id&&palette.value===pal)preview={v:new Visual(mod,pal,parameters),start:wall};
 }
-function edit(id){
+function edit(id,plan=plans[ui.turn]){
  if(!editable()||!hands[ui.turn].spells.includes(id))return;ui.edit=id;const sp=catalog[id],b=own().book[id]??emptyBuild();palette.value=b.palette;$('#focus').value=b.focus;
- renderConditions();$('#spell-title').textContent=sp.name;$('#kind').textContent=schools[sp.school][0]+' · '+forms[sp.form];
- $('#parameters').replaceChildren();stats();$('#editor').showModal();loadEffect(id).then(mod=>{if(ui.edit!==id)return;const container=$('#parameters');container.replaceChildren();for(const [key,value] of Object.entries(mod.meta.options||{})){if(typeof value!=='number'||key==='seed'||!Number.isFinite(value)||value<=0)continue;const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output');label.textContent=key+' ';input.type='range';input.name=key;input.min=String(value*.5);input.max=String(value*1.5);input.step=String(Math.max(value/20,.01));input.value=String(Math.max(value*.5,Math.min(value*1.5,Number(b.parameters?.[key]??value))));output.textContent=Number(input.value).toFixed(2);input.oninput=()=>{output.textContent=Number(input.value).toFixed(2);setPreview().catch(loadError)};label.append(input,output);container.append(label)}setPreview().catch(loadError)}).catch(loadError);
+ const hand=$('#handSpell');
+ hand.replaceChildren(...hands[ui.turn].spells.map(key=>new Option(catalog[key].name,key)));
+ hand.value=id;
+ renderConditions(plan);$('#spell-title').textContent=sp.name;$('#kind').textContent=schools[sp.school][0]+' · '+forms[sp.form];
+ $('#parameters').replaceChildren();stats();if(!$('#editor').open)$('#editor').showModal();loadEffect(id).then(mod=>{if(ui.edit!==id)return;const container=$('#parameters');container.replaceChildren();for(const [key,value] of Object.entries(mod.meta.options||{})){if(typeof value!=='number'||key==='seed'||!Number.isFinite(value)||value<=0)continue;const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output');label.textContent=key+' ';input.type='range';input.name=key;input.min=String(value*.5);input.max=String(value*1.5);input.step=String(Math.max(value/20,.01));input.value=String(Math.max(value*.5,Math.min(value*1.5,Number(b.parameters?.[key]??value))));output.textContent=Number(input.value).toFixed(2);input.oninput=()=>{output.textContent=Number(input.value).toFixed(2);setPreview().catch(loadError)};label.append(input,output);container.append(label)}setPreview().catch(loadError)}).catch(loadError);
 }
-$('#editor').onclose=()=>{ui.edit=null;preview=null};$('#editor').onchange=e=>{stats();if(e.target===palette)setPreview().catch(loadError)};
-$('#equip').onclick=()=>{const p=own();p.id=ui.edit;const b=draft();plans[ui.turn]={limits:b.limits,vows:b.vows};p.book[ui.edit]={...b,limits:[],vows:[]};save();$('#editor').close();sync();renderBook()};
+$('#handSpell').onchange=()=>edit($('#handSpell').value,draft());
+$('#editor').onclose=()=>{if(!$('#editor').open){ui.edit=null;preview=null}};$('#editor').onchange=e=>{stats();if(e.target===palette)setPreview().catch(loadError)};
+$('#equip').onclick=()=>{const p=own();p.id=ui.edit;const b=draft();plans[ui.turn]={limits:b.limits,vows:b.vows};p.book[ui.edit]={...b,limits:[],vows:[]};save();$('#editor').close();sync();renderBook();
+ const names=limits.filter(([id])=>b.limits.includes(id)).map(([id,name])=>name+(b.vows.includes(id)?' (voto)':' (só agora)'));
+ note('Escolha salva · '+catalog[p.id].name+(names.length?' · '+names.join(', '):' · Sem limitações'));
+};
 $('#equipped').onclick=()=>edit(own().id);$('#help').onclick=()=>$('#guide').showModal();
 all('[data-mage]').forEach(b=>b.onclick=()=>{own().mage=Number(b.dataset.mage);save();if(!game.round)game.fighters[ui.turn].mage=own().mage;sync()});
 all('[data-lane]').forEach(b=>b.onclick=()=>{own().lane=b.dataset.lane;save();sync()});

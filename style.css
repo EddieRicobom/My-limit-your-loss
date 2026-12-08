@@ -15,3 +15,11 @@
 #schoolChoices{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}#schoolChoices button{font-size:12px;padding:6px 9px}#schoolChoices button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 #turnSetup>label,#schoolSetup>label{display:block;font-size:12px;margin:12px 0 6px}#limits label>span{flex:1}#limits select{max-width:126px}
 #oaths{font-size:12px;color:var(--gold);margin-top:8px}.filters,.pager{display:none}#cards{grid-template-columns:repeat(auto-fit,minmax(min(155px,44%),1fr))}
+
+#editor[open]{display:flex;flex-direction:column;max-height:min(92dvh,820px)}
+#editor .modal-head,.editor-actions{flex:none}
+#editor .editor-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#handSpell{display:block;width:100%;margin:4px 0 12px}
+.editor-actions{padding:10px 18px;border-top:1px solid var(--line);background:var(--panel)}
+.editor-actions .primary{margin:0}
+#equipped em{font:600 11px 'Segoe UI',sans-serif}
