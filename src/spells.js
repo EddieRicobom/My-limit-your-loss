@@ -1,4 +1,4 @@
-import {pactCards} from './pacts.js';
+import {pactCards,pactRules} from './pacts.js';
 import {names} from './names.js';
 import {metadata} from './metadata.js';
 
@@ -37,8 +37,18 @@ export const catalog=Object.fromEntries(Object.entries(names).map(([id,name])=>{
   ['fire/fireball','shadow/void-orb'].includes(id)||['critters','projectiles'].includes(school)||['projectile','orb','missile','directional'].some(t=>tags.includes(t))?'bolt':'seal';
  return [id,{id,name,school,form,meta:m}];
 }));
+export function pactWeight(id){
+ if(id==='half'||id==='coin')return 1.65;
+ if(['channel','blood','fist'].includes(id))return 1.35;
+ const rule=pactRules.get(id);
+ if(!rule)return 1;
+ const narrow=['mirror','fist','trade','rivalRepeat','tie','lastPass','opening'].includes(rule.trigger);
+ if(rule.trigger==='always')return 1.15;
+ if(rule.action==='cancel'||rule.action==='perPact'||rule.action==='tithe')return narrow?.8:1.2;
+ return narrow?.55:.8;
+}
 export function buildStats(spell,build){
- const m=spell.meta, picks=build.limits, n=picks.length+(build.vows?.length||0), form=spell.form;
+ const m=spell.meta, picks=build.limits, n=picks.reduce((sum,id)=>sum+pactWeight(id)*(build.vows?.includes(id)?2:1),0), form=spell.form;
  const bonus=key=>1+n*(build.focus===key?.26:.085);
  const punch=picks.includes('fist');
  const size=punch?96:m.size[0], dur=punch?1:m.duration;

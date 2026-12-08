@@ -31,7 +31,7 @@ function witness(rule,vow){
  const preferred={wave,seal,fist:fire};
  for(const id of new Set([preferred[rule.trigger]||fire,fire,wave,seal])){
   for(const lane of ['direct','arc']){
-   for(const enemyLimits of [[],['recovery'],['recovery','backlash'],['exposed','recovery','backlash','slow'],['fragile'],['channel'],['channel','fist'],['fist']]){
+   for(const enemyLimits of [[rule.id],[],['recovery'],['recovery','backlash'],['exposed','recovery','backlash','slow'],['fragile'],['channel'],['channel','fist'],['fist']]){
     for(const pass of [false,true]){
      const foe={...pick(id,enemyLimits,rule.trigger==='sworn'?enemyLimits:[],lane),pass};
      const d=new Duel([mine,foe],false);

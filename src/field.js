@@ -105,6 +105,31 @@ function bloodPrice(ctx,b){
  caption(ctx,'−8 PV',b.x,b.y-57-t*8,'#ffabb5');
 }
 
+function forecast(ctx,plan){
+ const {x,from,target,face,range,form,radius,lane}=plan,start=x+14*face;
+ const y=223,span=Math.abs(target-start),end=Math.min(range,span);
+ ctx.save();ctx.lineWidth=1;ctx.strokeStyle='#ffe6a8a8';ctx.setLineDash([3,4]);
+ if(form==='bolt'||form==='punch'){
+  ctx.beginPath();
+  for(let d=0;d<=range;d+=3){
+   const lift=form==='bolt'&&lane==='arc'?Math.sin(Math.PI*Math.min(1,d/span))*61:0;
+   if(d===0)ctx.moveTo(start,y-lift);else ctx.lineTo(start+d*face,y-lift);
+  }
+  ctx.stroke();
+ }else if(form==='seal'){
+  ring(ctx,start+face*end,y+12,radius*1.6,6,'#ffe6a8');
+ }else{
+  ctx.beginPath();ctx.moveTo(start,y+12);ctx.lineTo(start+face*range,y+12);ctx.stroke();
+  ring(ctx,start+face*range,y+12,3,3,'#ffe6a8');
+ }
+ ctx.setLineDash([]);
+ if(x!==from){
+  ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(from,249);ctx.lineTo(x,249);ctx.stroke();
+  ring(ctx,x,243,15,3,'#ffe6a8');
+ }
+ ctx.restore();
+}
+
 export class Field{
  constructor(canvas){this.ctx=canvas.getContext('2d');this.modules={};this.visuals=new WeakMap();this.bursts=[]}
  prepare(modules){this.modules=modules;this.visuals=new WeakMap();this.bursts=[]}
@@ -125,25 +150,32 @@ export class Field{
    ctx.fillStyle=k<.5?'#ffd080':'#be835c';ctx.fillRect(x+Math.sin(k*6+i)*3,y-20-18*k,1,2);
    ctx.fillStyle='rgba(217,210,171,'+(.25+.18*Math.sin(i+time))+')';ctx.fillRect((i*211+Math.sin(time*.5+i)*4)%640,123+Math.sin(i*1.4+time*.3)*22,1,1);
   }
+  if(game.round>=7){
+   ctx.fillStyle='rgba(107,22,42,.18)';ctx.fillRect(0,0,640,324);
+  }
+  if(this.forecast)forecast(ctx,this.forecast);
   for(let i=0;i<2;i++){
    const p=game.fighters[i],accent=i?'#e29d9a':'#8bdcd5';
-   ctx.fillStyle='#1717258c';ctx.beginPath();ctx.ellipse(p.x,p.y,17,4,0,0,Math.PI*2);ctx.fill();
-   ring(ctx,p.x,p.y,18,4.5,accent+'a8');
-   const row=!tossing&&p.swing>0?2:p.walk?1:0;
+   const moving=p.stepTime>0,progress=moving?1-p.stepTime/.26:1;
+   const drawX=moving?p.fromX+(p.x-p.fromX)*Math.sin(progress*Math.PI/2):p.x;
+   ctx.fillStyle='#1717258c';ctx.beginPath();ctx.ellipse(drawX,p.y,17,4,0,0,Math.PI*2);ctx.fill();
+   ring(ctx,drawX,p.y,18,4.5,accent+'a8');
+   const row=moving?1:!tossing&&p.swing>0?2:0;
    const cast=game.spells.find(e=>e.i===i);
-   const f=!tossing&&p.swing>0?(cast?.delay>0?Math.min(4,Math.floor(5*(1-cast.delay/cast.initialDelay))):Math.min(7,5+Math.floor(3*(1-Math.min(1,p.swing/.24))))):Math.floor(time*(p.walk?10:4))%8;
+   const f=moving?Math.min(7,Math.floor(8*progress)):!tossing&&p.swing>0?(cast?.delay>0?Math.min(4,Math.floor(5*(1-cast.delay/cast.initialDelay))):Math.min(7,5+Math.floor(3*(1-Math.min(1,p.swing/.24))))):Math.floor(time*(p.walk?10:4))%8;
    ctx.save();const punch=cast?.form==='punch'&&!cast.delay?cast:null;
-   ctx.translate(Math.round(punch?punch.x-p.face*15:p.x),Math.round(p.y));ctx.scale(-p.face,1);
+   ctx.translate(Math.round(punch?punch.x-p.face*15:drawX),Math.round(p.y));ctx.scale(-p.face,1);
    if(p.flash>.02)ctx.filter='brightness(2.0)';
    if(mages.naturalWidth)ctx.drawImage(mages,f*32,(p.mage*3+row)*32,32,32,-29,-46,58,58);ctx.restore();
-   ctx.font='bold 8px monospace';ctx.textAlign='center';ctx.fillStyle='#161923';ctx.fillRect(p.x-10,p.y-52,20,11);ctx.fillStyle=accent;
-   ctx.fillText(i?(game.bot?'BOT':'J2'):'J1',p.x,p.y-44);
+   ctx.font='bold 8px monospace';ctx.textAlign='center';ctx.fillStyle='#161923';ctx.fillRect(drawX-10,p.y-52,20,11);ctx.fillStyle=accent;
+   ctx.fillText(i?(game.bot?'BOT':'J2'):'J1',drawX,p.y-44);
   }
   if(!tossing)for(const e of game.spells){
    const mod=this.modules[e.id];if(!mod)continue;
    const spell=game.fighters[e.i].spell;
    const ramp=PAL[e.palette],color=ramp?ramp[Math.floor(ramp.length*.65)]:schools[spell.school][1];
    ctx.save();
+   if(e.delay>0&&game.fighters[e.i].stepTime>0){ctx.restore();continue}
    if(e.delay>0)charge(ctx,e,color,e.form==='punch'?'Soco':spell.name);
    else{
     let fx=this.visuals.get(e);if(!fx){fx=new Visual(mod,e.palette,e.parameters);this.visuals.set(e,fx)}

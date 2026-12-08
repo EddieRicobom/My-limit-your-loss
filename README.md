@@ -12,6 +12,14 @@ Cara ou silêncio lança uma moeda 3D na arena. Cara libera a magia e coroa canc
 
 Os dois magos iniciam a conjuração juntos. Concentração quebradiça aumenta o preparo de 0,4 s para 1,55 s e um acerto nesse intervalo interrompe o lançamento. Desafio ao rival reduz pela metade o dano ao mago se a magia ainda não venceu um choque. Ruptura do vínculo cobra 6 PV de quem lançou a magia a cada choque.
 
+## Tática da rodada
+
+As posições são secretas até a revelação. Avançar aproxima o mago em até 30 px e aumenta em 20% o dano recebido por acerto. Recuar abre até 30 px de distância e soma 0,35 s à conjuração. Firmar preserva a posição e o tempo normal. Nos selos você pode mirar a posição atual do rival ou antecipar o avanço ou recuo, as ondas acertam quando sua frente toca o alvo e os projéteis percorrem a trajetória escolhida. O traçado dourado estima a jogada caso o rival fique onde está.
+
+Cada carta de limitação tem um peso no bônus. Um voto dobra o peso daquela carta pelo restante do duelo. Pagar vida por um pacto, ter o lançamento cancelado por uma condição ou sofrer interrupção rende até 1 ímpeto por rodada sobrevivida. Cada mago guarda até 2 e pode gastar 1 por rodada para ganhar 8 de poder antes da revelação.
+
+A partir da rodada 7, o eclipse cobra 2 PV de ambos ao fim da rodada e aumenta a cobrança em 2 por rodada até 12 PV. O histórico mostra o dano causado e os PV restantes de cada mago, inclusive nos empates.
+
 ## Executar
 
 Na raiz do repositório, execute `python -m http.server 8000` e abra http://localhost:8000. Os módulos e imagens usam caminhos relativos, inclusive no subdiretório de um site do GitHub Pages.

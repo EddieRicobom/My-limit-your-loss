@@ -1,7 +1,8 @@
+import {stances,destination,planStats,eclipseCost,botPlan} from './tactics.js';
 import {CoinToss} from './coin.js';
 import {pactRules} from './pacts.js';
 import {makeDeck,deal,shuffled} from './deck.js';
-import {catalog,schools,forms,limits,bodies,buildStats,emptyBuild} from './spells.js';
+import {catalog,schools,forms,limits,bodies,pactWeight,buildStats,emptyBuild} from './spells.js';
 import {PAL,loadEffect,Visual,stamp} from './effects.js';
 import {Field,artReady} from './field.js';
 import {Duel} from './duel.js';
@@ -22,33 +23,50 @@ let decks=[],hands=[],plans=[{},{}];
 function selection(i){
  const p=profiles[i], plan=plans[i], vows=[...new Set([...(gameVows(i)),...(plan.vows||[])])];
  const cosmetics=cleanBuild(p.book[p.id]);
- return {id:p.id,mage:p.mage,lane:p.lane,build:{...cosmetics,vows,limits:[...new Set([...vows,...(plan.limits||[])])]}};
+ return {id:p.id,mage:p.mage,lane:p.lane,stance:plan.stance||'hold',boost:!!plan.boost,aim:plan.aim||'hold',build:{...cosmetics,vows,limits:[...new Set([...vows,...(plan.limits||[])])]}};
 }
 function gameVows(i){return decks.length?game.fighters[i].vows:[]}
 function drawRound(){
  hands=decks.map(deal);plans=[{},{}];
- profiles.forEach((p,i)=>{p.id=hands[i].spells.find(id=>!gameVows(i).includes('boltOnly')||catalog[id].form==='bolt')||hands[i].spells[0]});
+ profiles.forEach((p,i)=>{
+  const f=game.fighters[i],fist=f.vows.includes('fist');
+  p.id=hands[i].spells.find(id=>(!f.vows.includes('boltOnly')||catalog[id].form==='bolt')&&f.blocked!==(fist?'fist':id))||hands[i].spells[0];
+ });
 }
 const ui={phase:'schools',turn:0,roundNotes:[],locked:[null,null],edit:null};
 let game=new Duel([selection(0),selection(1)],mode==='bot'), ready=false,busy=false,wall=0,last=0,lag=0,preview=null;
 let toss=null,practice=null;
 const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const field=new Field($('#field'));
-const pick=a=>a[Math.floor(Math.random()*a.length)];
 const own=()=>profiles[ui.turn];
 const prep=()=>ui.phase==='ready';
 const editable=()=>prep()&&ready&&!busy;
 const player=i=>i===0?'J1':mode==='bot'?'Bot':'J2';
-function randomBot(){
- const f=game.fighters[1], hand=hands[1];
- const candidates=hand.spells.filter(id=>!f.vows.includes('boltOnly')||catalog[id].form==='bolt');
- const available=candidates.filter(id=>f.blocked!==(f.vows.includes('fist')?'fist':id));
- if(!available.length||f.vows.includes('blood')&&f.hp<=8)return {...selection(1),pass:true};
- profiles[1].id=pick(available);
- const options=hand.conditions.filter(id=>!f.vows.includes(id)&&!['boltOnly','fist','recovery'].includes(id)&&(id!=='blood'||f.hp>32));
- const conditions=shuffled(options).slice(0,Math.floor(Math.random()*3));
- plans[1]={limits:conditions,vows:conditions.filter(id=>Math.random()<.18)};
+function chooseBot(){
+ const plan=botPlan(hands[1],game.fighters[1],game.fighters[0],game.round+1);
+ if(!plan)return {...selection(1),pass:true};
+ plans[1]=plan;profiles[1].id=plan.id;profiles[1].lane=plan.lane;
  return selection(1);
+}
+function inspectPlan(i,id,build){
+ const f=game.fighters[i],plan=plans[i],stance=plan.stance||'hold';
+ return planStats(catalog[id],build,stance,plan.boost,f.pending);
+}
+function showHistory(){
+ const box=$('#ledger');box.replaceChildren();
+ $('#chronicle').hidden=!game.history.length;
+ game.history.forEach((round,index)=>{
+  const row=document.createElement('section'),heading=document.createElement('b');heading.textContent='Rodada '+(index+1);
+  row.append(heading);
+  round.forEach((p,i)=>{
+   const line=document.createElement('p');
+   const action=p.pass?'Passou':(p.form==='punch'?'Soco':catalog[p.id].name)+' · '+stances[p.stance].name;
+   const result=p.reason||({win:'Venceu o choque',loss:'Perdeu o choque',tie:'Anulação mútua'}[p.clash])||(!p.pass&&!p.hit?'Fora do alvo':'');
+   line.textContent=player(i)+' · '+action+(result?' · '+result:'')+' · '+p.dealt+' de dano · '+p.hp+' → '+p.hpAfter+' PV';
+   row.append(line);
+  });
+  box.prepend(row);
+ });
 }
 function note(s){$('#battlelog').textContent=s}
 function status(s){$('#status').textContent=s}
@@ -66,6 +84,7 @@ $('#guide').addEventListener('close',()=>{practice=null;$('#practiceCoin').hidde
 $('#sound').onclick=()=>{sound=!sound;save();soundLabel();tone(480)};soundLabel();
 function checked(q,data,value){all(q).forEach(el=>el.setAttribute('aria-pressed',String(el.dataset[data]===String(value))))}
 function sync(){
+ document.body.dataset.phase=ui.phase;
  const p=own(),sp=catalog[p.id];const configuring=ui.phase==='schools';$('#setup').disabled=!configuring&&!editable();
  $('#schoolSetup').hidden=!configuring;$('#turnSetup').hidden=configuring;
  $('#grimorio').hidden=!prep();$('#pass').hidden=!editable();
@@ -78,7 +97,27 @@ function sync(){
  $('#panelTitle').textContent=ui.phase==='handoff'?'Troca de jogador':ui.phase==='schools'?'Deck de '+player(ui.turn):ui.phase==='battle'?'Batalha':ui.phase==='over'?'Fim do duelo':ui.phase==='between'?'Magias da rodada':'Preparação · '+player(ui.turn);
  $('#equipped b').textContent=sp.name;$('#equipped small').textContent=schools[sp.school][0]+' · '+forms[sp.form];
  stamp($('#equipped canvas'),sp.id,p.book[sp.id]?.palette??'original').catch(loadError);
- const build=selection(ui.turn).build, stats=buildStats(sp,build);
+ const load=selection(ui.turn),build=load.build,stats=inspectPlan(ui.turn,sp.id,build);
+ const me=game.fighters[ui.turn],rival=game.fighters[1-ui.turn],stance=load.stance;
+ checked('[data-stance]','stance',stance);
+ for(const b of all('[data-stance]'))b.disabled=b.dataset.stance!=='hold'&&destination(me,b.dataset.stance)===me.x;
+ $('#stanceHint').textContent=stances[stance].hint;
+ $('#boost').disabled=!me.impetus;$('#boost').setAttribute('aria-pressed',String(load.boost));
+ $('#boost').textContent='Ímpeto '+me.impetus+'/2 · '+(load.boost?'Usando +8 de poder':'Gastar 1 por +8 de poder');
+ const x=destination(me,stance),gap=Math.abs(rival.x-x)-14,form=build.limits.includes('fist')?'punch':sp.form;
+ const reach=stats.range+8+(form==='seal'?stats.radius*1.6:form==='wave'?0:stats.radius);
+ const prev=rival.previous;
+ const target=form==='seal'?destination(rival,load.aim):rival.x;
+ const sealCenter=x+me.face*(14+Math.min(stats.range,Math.abs(target-x)-14));
+ const covers=form==='seal'?Math.abs(sealCenter-rival.x)<=stats.radius*1.6+8:reach>=gap;
+ $('#sealAim').hidden=form!=='seal';checked('[data-aim]','aim',load.aim);
+ $('#distanceRead').textContent=gap+' px até o alvo · '+(covers?'Alcança se o rival ficar':'Fora de alcance se o rival ficar');
+ field.forecast=prep()?{x,from:me.x,face:me.face,target,range:stats.range,radius:stats.radius,form,lane:load.lane}:null;
+ const read=$('#arenaRead'),round=game.round+(prep()?1:0),eclipse=eclipseCost(round);
+ read.hidden=!(prep()||ui.phase==='between'||ui.phase==='battle'||ui.phase==='over');
+ read.textContent=(prep()?(prev?'Última ação de '+player(1-ui.turn)+' · '+(prev.pass?'Passou':stances[prev.stance].name+' com '+(prev.form==='punch'?'soco':catalog[prev.id].name)):'Primeiro encontro · posições iniciais'):'Distância entre magos · '+Math.abs(me.x-rival.x)+' px')+
+  (eclipse?'  |  Eclipse −'+eclipse+' PV':'  |  Eclipse na rodada 7');
+ $('#chronicle').hidden=!game.history.length||ui.phase==='handoff';
  $('#lanes').hidden=sp.form!=='bolt'||build.limits.includes('fist');$('#lanes').previousElementSibling.hidden=$('#lanes').hidden;
  $('#equipped b').textContent=build.limits.includes('fist')?'Soco · '+sp.name:sp.name;
  $('#pactSummary').textContent=(build.limits.includes('fist')?'Soco · ':'')+'Poder '+stats.damage+'  ·  Raio '+stats.radius+' px  ·  Alcance '+stats.range+' px';
@@ -89,7 +128,8 @@ function sync(){
    const row=document.createElement('div'),title=document.createElement('small'),name=document.createElement('b'),info=document.createElement('span'),pacts=document.createElement('span');
    title.textContent=player(i)+' · '+bodies[l.mage];name.textContent=l.pass?'Passou a rodada':l.build.limits.includes('fist')?'Soco':catalog[l.id].name;
    const form=l.build.limits.includes('fist')?'punch':catalog[l.id].form;
-   info.textContent=l.pass?'Custo de 4 PV':(form==='bolt'?(l.lane==='arc'?'Em arco':'Direta'):form==='punch'?'Corpo a corpo':forms[form])+' · Poder '+buildStats(catalog[l.id],l.build).damage;
+   info.textContent=l.pass?'Custo de 4 PV':(form==='bolt'?(l.lane==='arc'?'Em arco':'Direta'):form==='punch'?'Corpo a corpo':forms[form])+' · '+stances[l.stance||'hold'].name+' · Poder '+game.contexts[i].own.power;
+   if(!l.pass&&form==='seal')info.textContent+=' · Mira: '+stances[l.aim||'hold'].name;
    pacts.textContent=limits.filter(([id])=>l.build.limits.includes(id)).map(v=>v[1]).join(' · ')||'Sem limites';
    row.append(title,name,info,pacts);return row;
   });$('#revealed').replaceChildren(...nodes);
@@ -128,13 +168,21 @@ function renderBook(){
   const [group,color]=schools[sp.school];b.style.setProperty('--tint',color+'36');b.style.setProperty('--accent',color);
   b.innerHTML='<span class="card-art"><canvas width="134" height="78"></canvas></span><span class="card-info"><small></small><b></b></span>';
   b.querySelector('small').textContent=group+' · '+forms[sp.form];b.querySelector('b').textContent=sp.name;
+  const cardStats=inspectPlan(ui.turn,sp.id,{...cleanBuild(p.book[sp.id]),limits:selection(ui.turn).build.limits,vows:selection(ui.turn).build.vows});
+  const numbers=document.createElement('span');numbers.className='card-values';numbers.textContent=cardStats.damage+' poder · '+cardStats.range+' px';b.querySelector('.card-info').append(numbers);
   if(p.id===sp.id){const check=document.createElement('span');check.className='check';check.textContent='✓';b.append(check)}
   if(game.fighters[ui.turn].blocked===sp.id)b.title='Exaurida nesta rodada';
   b.onclick=()=>edit(sp.id);$('#cards').append(b);stamp(b.querySelector('canvas'),sp.id,p.book[sp.id]?.palette??'original').catch(loadError);
  });
  $('#count').textContent='5 magias · 6 de '+limits.length+' limitações';
- const cards=hands[ui.turn]?.conditions||[];
- $('#drawnConditions').textContent=cards.map(id=>limits.find(row=>row[0]===id)[1]).join('  ·  ');
+ const cards=hands[ui.turn]?.conditions||[],holder=$('#drawnConditions');holder.replaceChildren();
+ for(const id of cards){
+  const [,title,description]=limits.find(row=>row[0]===id);
+  const button=document.createElement('button');button.type='button';button.textContent=title;button.title=description;
+  button.onclick=()=>{edit(own().id);$('#limits select[data-id="'+id+'"]')?.focus()};
+  holder.append(button);
+ }
+
 }
 all('nav a').forEach(a=>a.onclick=()=>{all('nav a').forEach(x=>x.classList.toggle('active',a===x))});
 const palette=$('#palette');palette.add(new Option('Original','original'));
@@ -146,7 +194,7 @@ function renderConditions(plan){
  for(const id of new Set([...vows,...hands[ui.turn].conditions])){
   const [,title,desc]=limits.find(l=>l[0]===id);
   const label=document.createElement('label'),text=document.createElement('span'),name=document.createElement('b'),hint=document.createElement('small'),select=document.createElement('select');
-  name.textContent=title;hint.textContent=desc;text.append(name,hint);select.dataset.id=id;select.setAttribute('aria-label',title);
+  name.textContent=title;hint.textContent=desc+' Peso '+pactWeight(id).toLocaleString('pt-BR')+'× no bônus.';text.append(name,hint);select.dataset.id=id;select.setAttribute('aria-label',title);
   for(const [key,title] of [['off','Não usar'],['cast','Só agora'],['vow','Voto no duelo']])select.add(new Option(title,key));
   select.value=vows.includes(id)||plan.vows?.includes(id)?'vow':plan.limits?.includes(id)?'cast':'off';
   select.disabled=vows.includes(id);label.append(text,select);holder.append(label);
@@ -157,11 +205,14 @@ function draft(){
  return {palette:palette.value,focus:$('#focus').value,limits:choices.filter(x=>x.value!=='off').map(x=>x.dataset.id),vows:choices.filter(x=>x.value==='vow').map(x=>x.dataset.id),parameters:Object.fromEntries(all('#parameters input').map(input=>[input.name,Number(input.value)]))};
 }
 function stats(){
- const b=draft(),s=buildStats(catalog[ui.edit],b);$('#stats').replaceChildren();
+ const b=draft(),s=inspectPlan(ui.turn,ui.edit,b);$('#stats').replaceChildren();
  for(const [k,v] of [['Poder',s.damage],['Raio',s.radius+' px'],['Alcance',s.range+' px'],['Conjuração',s.castTime.toLocaleString('pt-BR')+' s'],['Velocidade',s.speed+' px/s']]){
  const el=document.createElement('span'),val=document.createElement('b');el.textContent=k;val.textContent=v;el.append(val);$('#stats').append(el)}
  const blocked=game.fighters[ui.turn].blocked===(b.limits.includes('fist')?'fist':ui.edit),illegal=b.limits.includes('boltOnly')&&(catalog[ui.edit].form!=='bolt'||b.limits.includes('fist')),unsafe=game.fighters[ui.turn].hp<=s.blood;
- const base=buildStats(catalog[ui.edit],emptyBuild());$('#riskSummary').textContent=b.limits.length ? 'Poder base '+base.damage+' → '+s.damage+' · '+b.limits.length+' condição(ões) · '+b.vows.length+' voto(s) até o fim do duelo' : 'Sem pactos ativos. Adicione riscos para fortalecer a magia.';
+ const base=inspectPlan(ui.turn,ui.edit,emptyBuild());
+ const focus={power:['Poder','damage',''],size:['Raio','radius',' px'],range:['Alcance','range',' px']}[b.focus];
+ $('#riskSummary').textContent=b.limits.length?focus[0]+' '+base[focus[1]]+' → '+s[focus[1]]+focus[2]+' · '+b.limits.length+' condições · '+b.vows.length+' votos no duelo':'Sem pactos ativos. Escolha uma condição para ver o ganho no atributo.';
+
  $('#equip').disabled=illegal||blocked||unsafe;$('#equip').textContent=illegal?'Disciplina exige um projétil':blocked?'Exaurida nesta rodada':unsafe?'Vida insuficiente':'Salvar magia e limitações';
 }
 async function setPreview(){
@@ -178,12 +229,15 @@ function edit(id,plan=plans[ui.turn]){
 }
 $('#handSpell').onchange=()=>edit($('#handSpell').value,draft());
 $('#editor').onclose=()=>{if(!$('#editor').open){ui.edit=null;preview=null}};$('#editor').onchange=e=>{stats();if(e.target===palette)setPreview().catch(loadError)};
-$('#equip').onclick=()=>{const p=own();p.id=ui.edit;const b=draft();plans[ui.turn]={limits:b.limits,vows:b.vows};p.book[ui.edit]={...b,limits:[],vows:[]};save();$('#editor').close();sync();renderBook();
+$('#equip').onclick=()=>{const p=own();p.id=ui.edit;const b=draft();plans[ui.turn]={...plans[ui.turn],limits:b.limits,vows:b.vows};p.book[ui.edit]={...b,limits:[],vows:[]};save();$('#editor').close();sync();renderBook();
  const names=limits.filter(([id])=>b.limits.includes(id)).map(([id,name])=>name+(b.vows.includes(id)?' (voto)':' (só agora)'));
  note('Escolha salva · '+catalog[p.id].name+(names.length?' · '+names.join(', '):' · Sem limitações'));
 };
 $('#equipped').onclick=()=>edit(own().id);$('#help').onclick=()=>$('#guide').showModal();
 all('[data-mage]').forEach(b=>b.onclick=()=>{own().mage=Number(b.dataset.mage);save();if(!game.round)game.fighters[ui.turn].mage=own().mage;sync()});
+all('[data-aim]').forEach(b=>b.onclick=()=>{plans[ui.turn].aim=b.dataset.aim;sync()});
+all('[data-stance]').forEach(b=>b.onclick=()=>{plans[ui.turn].stance=b.dataset.stance;sync();renderBook()});
+$('#boost').onclick=()=>{plans[ui.turn].boost=!plans[ui.turn].boost;sync();renderBook()};
 all('[data-lane]').forEach(b=>b.onclick=()=>{own().lane=b.dataset.lane;save();sync()});
 all('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;game.bot=mode==='bot';save();sync()});
 function loadError(){note('Falha ao carregar uma animação. Atualize a página para tentar novamente.')}
@@ -206,17 +260,17 @@ function handoff(i){
  note('Passe a tela ao '+player(i)+'. A escolha anterior está oculta.');sync();renderBook();window.scrollTo(0,0);
 }
 function prepare(){
- ui.phase='ready';overlay('');status('Turno de '+player(ui.turn));note('Escolha uma magia, defina seus limites e confirme a trajetória.');
+ ui.phase='ready';overlay('');status('Turno de '+player(ui.turn));note('Escolha sua magia, ajuste os pactos e marque onde seu mago vai lutar.');
  sync();renderBook();window.scrollTo(0,0);
 }
-function reset(){decks=[];hands=[];plans=[{},{}];ui.locked=[null,null];ui.turn=0;game=new Duel([selection(0),selection(1)],mode==='bot');field.bursts=[];schoolPhase()}
+function reset(){decks=[];hands=[];plans=[{},{}];ui.locked=[null,null];ui.turn=0;game=new Duel([selection(0),selection(1)],mode==='bot');field.bursts=[];showHistory();schoolPhase()}
 function schoolPhase(){ui.phase='schools';overlay('');status('Montagem do deck');note('Escolha três escolas para '+player(ui.turn)+'.');sync();renderBook()}
 $('#reset').onclick=reset;
 $('#pass').onclick=()=>confirmChoice(true);
 async function confirmChoice(pass=false){
  if(!editable())return;ui.locked[ui.turn]={...selection(ui.turn),pass};
  if(mode==='local'&&ui.turn===0){handoff(1);return}
- if(mode==='bot')ui.locked[1]=randomBot();
+ if(mode==='bot')ui.locked[1]=chooseBot();
  await launch();
 }
 $('#start').onclick=async()=>{
@@ -234,7 +288,11 @@ $('#start').onclick=async()=>{
 };
 function battleTick(dt){
  game.tick(dt);
- for(const e of game.events.splice(0)){
+ const events=game.events.splice(0);
+ for(const e of events){
+  if(e.type==='eclipse')ui.roundNotes.push('Eclipse: ambos perderam '+e.damage+' PV.');
+  if(e.type==='impetus')ui.roundNotes.push(player(e.i)+' ganhou 1 ímpeto.');
+  if(e.type==='miss')ui.roundNotes.push((e.form==='seal'?'O selo de ':'A magia de ')+player(e.i)+' terminou fora do alvo.');
   if(e.type==='clash'){tone(160,.24);ui.roundNotes.push(e.winner===null?'Choque! As duas magias se anularam.':'Choque! A magia de '+player(e.winner)+' atravessou.');field.impact(e)}
   if(e.type==='hit'){tone(94,.17);ui.roundNotes.push(player(1-e.i)+' sofreu '+e.damage+' de dano.');field.impact(e)}
   if(e.type==='pact'){const r=pactRules.get(e.id);ui.roundNotes.push(player(e.i)+' · '+r.name+' — '+r.cost+'.')}
@@ -247,13 +305,15 @@ function battleTick(dt){
   if(e.type==='backlash'){tone(75,.22);ui.roundNotes.push(player(e.i)+' sofreu '+e.damage+' de recuo arcano.')}
   if(e.type==='fade')field.impact(e);
  }
- game.fighters.forEach((f,i)=>{$('#hp'+i).style.width=f.hp+'%';$('#name'+i).textContent=player(i)+' · '+bodies[f.mage]+' · '+f.hp+' PV'});
- if(ui.roundNotes.length)note(ui.roundNotes.join(' '));
+ if(events.length||game.finished)game.fighters.forEach((f,i)=>{$('#hp'+i).style.width=f.hp+'%';$('#name'+i).textContent=player(i)+' · '+bodies[f.mage]+' · '+f.hp+' PV'});
+ if(events.length&&ui.roundNotes.length)note(ui.roundNotes.join(' '));
  if(game.finished){
   const over=game.winner!==null;ui.phase=over?'over':'between';
-  const title=over?(game.winner==='draw'?'Empate!':player(game.winner)+' venceu!'):'Fim da rodada '+game.round;
+  const result=game.history[game.history.length-1];
+  const title=over?(game.winner==='draw'?'Empate!':player(game.winner)+' venceu!'):
+   'Rodada '+game.round+' · '+result.map((p,i)=>player(i)+' −'+(p.hp-p.hpAfter)+' PV').join('  /  ');
   overlay(title);status(over?'Duelo encerrado':'Rodada resolvida');if(!ui.roundNotes.length)note('As magias se dissiparam antes de alcançar o alvo.');
-  sync();renderBook();
+  showHistory();sync();renderBook();
  }
 }
 function frame(ms){

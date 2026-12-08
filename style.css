@@ -60,3 +60,21 @@ select{color-scheme:light;background:#fff2c8;color:#241d12;border:1px solid #796
 }
 
 #practiceCoin{display:block;width:100%;height:auto;margin-top:7px;background:#202627;border:2px solid #776348}
+
+.arena-read{margin:0 9px 5px;color:#f3dcaa;font-size:12px;padding:5px 8px;border-top:1px solid #74623f}
+.stance-hint,#distanceRead{font-size:12px;line-height:1.4;margin:5px 0}
+#distanceRead{font-weight:700}#boost{width:100%;font-size:12px}#boost:disabled{opacity:.75}
+.card-values{display:block;margin-top:5px;font-size:11px;color:#42351e}
+#ledger p{font-size:12px;line-height:1.45;margin:3px 0;color:#dfd8c3}
+#ledger section{padding:6px 0;border-top:1px solid #675a3f}#ledger{max-height:220px;overflow:auto}
+#chronicle{margin:5px 12px 9px}summary{cursor:pointer;font-weight:650;font-size:13px;padding:4px 0}
+#cosmetics{margin-top:8px}.stance-hint{min-height:1.4em}
+
+.hand-heading{display:flex;justify-content:space-between;align-items:center;margin:10px 0 5px;font-size:13px}
+.hand-heading a{text-decoration:underline}.hand-pacts{margin-top:13px;font-size:14px}
+#drawnConditions{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0}
+#drawnConditions button{font-size:12px}
+
+.card-info{border-image-source:var(--vellum);overflow-wrap:anywhere}
+body[data-phase=between] .result{inset:auto 8px 8px;padding:7px;background:#101a19ea;border:1px solid #ab8b53;color:#ffe2a3;font:600 clamp(13px,1.7vw,20px) Georgia}
+#stanceTitle,#aimTitle{font-size:13px;font-weight:700;display:block;margin:10px 0 4px}
