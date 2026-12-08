@@ -16,7 +16,7 @@ test('equal spells collide and cancel, independent of the casting side',()=>{
  const d=play(pick(),pick());assert.deepEqual(d.fighters.map(f=>f.hp),[100,100]);assert.equal(d.events.filter(e=>e.type==='clash').length,1);
 });
 test('stronger spell continues with exactly the residual damage',()=>{
- const weak=pick(),strong=pick({build:{...emptyBuild(),limits:['recovery','slow']}});
+ const weak=pick(),strong=pick({build:{...emptyBuild(),limits:['blood','noEncore']}});
  for(const [a,b] of [[strong,weak],[weak,strong]]){
   const d=play(a,b),power=p=>buildStats(catalog[p.id],p.build).damage;
   const hits=d.events.filter(e=>e.type==='hit');assert.equal(hits.length,1);assert.equal(hits[0].damage,Math.abs(power(a)-power(b)));
@@ -25,11 +25,10 @@ test('stronger spell continues with exactly the residual damage',()=>{
 test('different trajectories can hit both mages, including a double knockout',()=>{
  const d=play(pick(),pick({lane:'arc'}),g=>g.fighters.forEach(f=>f.hp=10));assert.equal(d.winner,'draw');
 });
-test('blood and exhaustion constraints apply before either player pays',()=>{
- const a=pick({build:{...emptyBuild(),limits:['blood','recovery']}}),b=pick();let d=new Duel([a,b],false);
- d.fighters[0].hp=8;assert.equal(d.startRound([a,b]),false);assert.equal(d.round,0);
- d=play(a,b);const hp=d.fighters[0].hp;assert.equal(d.startRound([a,b]),false);assert.equal(d.fighters[0].hp,hp);
- assert.ok(d.startRound([pick({id:'ice/frost-nova'}),b]));assert.equal(d.fighters[0].blocked,null);
+test('blood costs are validated before either fighter pays',()=>{
+ const a=pick({build:{...emptyBuild(),limits:['blood']}}),d=new Duel([a,a],false);
+ d.fighters[1].hp=8;assert.equal(d.startRound([a,a]),false);assert.equal(d.round,0);
+ assert.equal(d.fighters[0].hp,100);assert.equal(d.fighters[1].hp,8);
 });
 test('continuous contact catches a crossing even with no overlapping endpoints',()=>{
  assert.equal(contact({x:0,y:0},{x:20,y:0},{x:20,y:0},{x:0,y:0},4),.4);

@@ -1,8 +1,8 @@
+import {conflict} from './pacts.js';
 import {stances,destination,planStats,eclipseCost,botPlan} from './tactics.js';
 import {CoinToss} from './coin.js';
-import {pactRules} from './pacts.js';
 import {makeDeck,deal,shuffled} from './deck.js';
-import {catalog,schools,forms,limits,bodies,pactWeight,buildStats,emptyBuild} from './spells.js';
+import {catalog,schools,forms,limits,bodies,buildStats,emptyBuild} from './spells.js';
 import {PAL,loadEffect,Visual,stamp} from './effects.js';
 import {Field,artReady} from './field.js';
 import {Duel} from './duel.js';
@@ -29,8 +29,8 @@ function gameVows(i){return decks.length?game.fighters[i].vows:[]}
 function drawRound(){
  hands=decks.map(deal);plans=[{},{}];
  profiles.forEach((p,i)=>{
-  const f=game.fighters[i],fist=f.vows.includes('fist');
-  p.id=hands[i].spells.find(id=>(!f.vows.includes('boltOnly')||catalog[id].form==='bolt')&&f.blocked!==(fist?'fist':id))||hands[i].spells[0];
+  const f=game.fighters[i];
+  p.id=hands[i].spells.find(id=>(!f.vows.includes('boltOnly')||catalog[id].form==='bolt')&&(!f.vows.includes('noEncore')||f.previous?.pass||catalog[id].school!==f.previous?.school))||hands[i].spells[0];
  });
 }
 const ui={phase:'schools',turn:0,roundNotes:[],locked:[null,null],edit:null};
@@ -49,8 +49,8 @@ function chooseBot(){
  return selection(1);
 }
 function inspectPlan(i,id,build){
- const f=game.fighters[i],plan=plans[i],stance=plan.stance||'hold';
- return planStats(catalog[id],build,stance,plan.boost,f.pending);
+ const plan=plans[i],stance=plan.stance||'hold';
+ return planStats(catalog[id],build,stance,plan.boost);
 }
 function showHistory(){
  const box=$('#ledger');box.replaceChildren();
@@ -111,7 +111,7 @@ function sync(){
  const sealCenter=x+me.face*(14+Math.min(stats.range,Math.abs(target-x)-14));
  const covers=form==='seal'?Math.abs(sealCenter-rival.x)<=stats.radius*1.6+8:reach>=gap;
  $('#sealAim').hidden=form!=='seal';checked('[data-aim]','aim',load.aim);
- $('#distanceRead').textContent=gap+' px até o alvo · '+(covers?'Alcança se o rival ficar':'Fora de alcance se o rival ficar');
+ $('#distanceRead').textContent=(covers?'Alcança se o rival ficar':'Fora de alcance se o rival ficar');
  field.forecast=prep()?{x,from:me.x,face:me.face,target,range:stats.range,radius:stats.radius,form,lane:load.lane}:null;
  const read=$('#arenaRead'),round=game.round+(prep()?1:0),eclipse=eclipseCost(round);
  read.hidden=!(prep()||ui.phase==='between'||ui.phase==='battle'||ui.phase==='over');
@@ -120,7 +120,7 @@ function sync(){
  $('#chronicle').hidden=!game.history.length||ui.phase==='handoff';
  $('#lanes').hidden=sp.form!=='bolt'||build.limits.includes('fist');$('#lanes').previousElementSibling.hidden=$('#lanes').hidden;
  $('#equipped b').textContent=build.limits.includes('fist')?'Soco · '+sp.name:sp.name;
- $('#pactSummary').textContent=(build.limits.includes('fist')?'Soco · ':'')+'Poder '+stats.damage+'  ·  Raio '+stats.radius+' px  ·  Alcance '+stats.range+' px';
+ $('#pactSummary').textContent=build.limits.includes('fist')?'A carta vira um soco. A distância decide se a manopla acerta.':'';
  const revealed=['battle','between','over'].includes(ui.phase);
  $('#setup').hidden=revealed;$('#revealed').hidden=!revealed;
  if(revealed){
@@ -139,10 +139,9 @@ function sync(){
  if(configuring)start.disabled=!ready||chosenSchools[ui.turn].length!==3;
  const vows=gameVows(ui.turn);
  const applied=limits.filter(([id])=>build.limits.includes(id)).map(([id,name])=>name+' ('+(vows.includes(id)?'voto ativo':build.vows.includes(id)?'novo voto':'só agora')+')');
- const debt=game.fighters[ui.turn].pending.map(r=>r.name+' — '+r.cost.replace('na próxima rodada, ',''));
- $('#oaths').textContent=(applied.join(' · ')||'Sem limitações nesta rodada')+(prep()&&debt.length?' | Efeitos desta rodada: '+debt.join(' · '):'');
- if(prep()&&build.limits.includes('boltOnly')&&(sp.form!=='bolt'||build.limits.includes('fist'))){start.disabled=true;start.textContent='Escolha um projétil ou passe'}
- else if(prep()&&game.fighters[ui.turn].blocked===(build.limits.includes('fist')?'fist':p.id)){start.disabled=true;start.textContent='Magia exaurida · escolha outra'}
+ $('#oaths').textContent=applied.join(' · ')||'Sem pactos nesta rodada';
+ const incompatible=conflict(build.limits,sp.form);
+ if(prep()&&incompatible){start.disabled=true;start.textContent=incompatible}
  else if(prep()&&game.fighters[ui.turn].hp<=buildStats(sp,selection(ui.turn).build).blood){start.disabled=true;start.textContent='Vida insuficiente para o pacto'}
  $('#reset').hidden=!(ui.phase==='between'||(prep()&&game.round>0));
  $('#round').textContent=configuring?'Antes do duelo':'Rodada '+(game.round+(prep()||ui.phase==='handoff'?1:0));
@@ -168,10 +167,10 @@ function renderBook(){
   const [group,color]=schools[sp.school];b.style.setProperty('--tint',color+'36');b.style.setProperty('--accent',color);
   b.innerHTML='<span class="card-art"><canvas width="134" height="78"></canvas></span><span class="card-info"><small></small><b></b></span>';
   b.querySelector('small').textContent=group+' · '+forms[sp.form];b.querySelector('b').textContent=sp.name;
-  const cardStats=inspectPlan(ui.turn,sp.id,{...cleanBuild(p.book[sp.id]),limits:selection(ui.turn).build.limits,vows:selection(ui.turn).build.vows});
-  const numbers=document.createElement('span');numbers.className='card-values';numbers.textContent=cardStats.damage+' poder · '+cardStats.range+' px';b.querySelector('.card-info').append(numbers);
+  const tip=document.createElement('span');tip.className='card-values';
+  tip.textContent={bolt:'Escolha a trajetória',wave:'Parte dos seus pés',seal:'Marque onde o rival vai pisar'}[sp.form];
+  b.querySelector('.card-info').append(tip);
   if(p.id===sp.id){const check=document.createElement('span');check.className='check';check.textContent='✓';b.append(check)}
-  if(game.fighters[ui.turn].blocked===sp.id)b.title='Exaurida nesta rodada';
   b.onclick=()=>edit(sp.id);$('#cards').append(b);stamp(b.querySelector('canvas'),sp.id,p.book[sp.id]?.palette??'original').catch(loadError);
  });
  $('#count').textContent='5 magias · 6 de '+limits.length+' limitações';
@@ -194,7 +193,7 @@ function renderConditions(plan){
  for(const id of new Set([...vows,...hands[ui.turn].conditions])){
   const [,title,desc]=limits.find(l=>l[0]===id);
   const label=document.createElement('label'),text=document.createElement('span'),name=document.createElement('b'),hint=document.createElement('small'),select=document.createElement('select');
-  name.textContent=title;hint.textContent=desc+' Peso '+pactWeight(id).toLocaleString('pt-BR')+'× no bônus.';text.append(name,hint);select.dataset.id=id;select.setAttribute('aria-label',title);
+  name.textContent=title;hint.textContent=desc;text.append(name,hint);select.dataset.id=id;select.setAttribute('aria-label',title);
   for(const [key,title] of [['off','Não usar'],['cast','Só agora'],['vow','Voto no duelo']])select.add(new Option(title,key));
   select.value=vows.includes(id)||plan.vows?.includes(id)?'vow':plan.limits?.includes(id)?'cast':'off';
   select.disabled=vows.includes(id);label.append(text,select);holder.append(label);
@@ -208,12 +207,13 @@ function stats(){
  const b=draft(),s=inspectPlan(ui.turn,ui.edit,b);$('#stats').replaceChildren();
  for(const [k,v] of [['Poder',s.damage],['Raio',s.radius+' px'],['Alcance',s.range+' px'],['Conjuração',s.castTime.toLocaleString('pt-BR')+' s'],['Velocidade',s.speed+' px/s']]){
  const el=document.createElement('span'),val=document.createElement('b');el.textContent=k;val.textContent=v;el.append(val);$('#stats').append(el)}
- const blocked=game.fighters[ui.turn].blocked===(b.limits.includes('fist')?'fist':ui.edit),illegal=b.limits.includes('boltOnly')&&(catalog[ui.edit].form!=='bolt'||b.limits.includes('fist')),unsafe=game.fighters[ui.turn].hp<=s.blood;
- const base=inspectPlan(ui.turn,ui.edit,emptyBuild());
- const focus={power:['Poder','damage',''],size:['Raio','radius',' px'],range:['Alcance','range',' px']}[b.focus];
- $('#riskSummary').textContent=b.limits.length?focus[0]+' '+base[focus[1]]+' → '+s[focus[1]]+focus[2]+' · '+b.limits.length+' condições · '+b.vows.length+' votos no duelo':'Sem pactos ativos. Escolha uma condição para ver o ganho no atributo.';
+ const illegal=conflict(b.limits,catalog[ui.edit].form),unsafe=game.fighters[ui.turn].hp<=s.blood;
+ const reward={power:'bater mais forte',size:'cobrir uma área maior',range:'ir mais longe'}[b.focus];
+ $('#riskSummary').textContent=b.limits.length?'Sua promessa faz a magia '+reward+'.'+(b.vows.length?' Os votos acompanham o mago até o fim do duelo.':' Os pactos escolhidos valem só nesta rodada.'):'Escolha o que seu mago está disposto a arriscar.';
+ if(b.limits.includes('noEncore')&&!game.fighters[ui.turn].previous?.pass&&game.fighters[ui.turn].previous?.school===catalog[ui.edit].school)
+  $('#riskSummary').textContent+=' Você usou esta escola na rodada anterior. Troque a carta para conseguir lançar.';
 
- $('#equip').disabled=illegal||blocked||unsafe;$('#equip').textContent=illegal?'Disciplina exige um projétil':blocked?'Exaurida nesta rodada':unsafe?'Vida insuficiente':'Salvar magia e limitações';
+ $('#equip').disabled=illegal||unsafe;$('#equip').textContent=illegal?illegal:unsafe?'Vida insuficiente':'Salvar magia e limitações';
 }
 async function setPreview(){
  const id=ui.edit,pal=palette.value,parameters=draft().parameters;preview=null;const mod=await loadEffect(id);
@@ -295,14 +295,15 @@ function battleTick(dt){
   if(e.type==='miss')ui.roundNotes.push((e.form==='seal'?'O selo de ':'A magia de ')+player(e.i)+' terminou fora do alvo.');
   if(e.type==='clash'){tone(160,.24);ui.roundNotes.push(e.winner===null?'Choque! As duas magias se anularam.':'Choque! A magia de '+player(e.winner)+' atravessou.');field.impact(e)}
   if(e.type==='hit'){tone(94,.17);ui.roundNotes.push(player(1-e.i)+' sofreu '+e.damage+' de dano.');field.impact(e)}
-  if(e.type==='pact'){const r=pactRules.get(e.id);ui.roundNotes.push(player(e.i)+' · '+r.name+' — '+r.cost+'.')}
+  if(e.type==='fizzle'){const f=game.fighters[e.i];field.impact({...e,x:f.x,y:f.y-49});ui.roundNotes.push(player(e.i)+' · '+e.reason+'.')}
+  if(e.type==='shatter'){field.impact(e);tone(660,.1);ui.roundNotes.push('O canhão de vidro se estilhaçou!')}
+  if(e.type==='potato'){field.impact(e);tone(82,.2);ui.roundNotes.push('A batata explodiu com '+player(e.i)+'! −10 PV.')}
   if(e.type==='coin')ui.roundNotes.push(player(e.i)+(e.failed?' tirou coroa e falhou.':' tirou cara e lançou.'));
   if(e.type==='interrupted'){field.impact(e);ui.roundNotes.push('A concentração de '+player(e.i)+' foi quebrada.')}
   if(e.type==='fracture'){field.impact(e);ui.roundNotes.push(player(e.i)+' perdeu 6 PV no choque.')}
   if(e.type==='blood'){field.impact(e);ui.roundNotes.push(player(e.i)+' pagou 8 PV pela magia.')}
   if(e.type==='half')ui.roundNotes.push(player(e.i)+' perdeu '+e.damage+' PV por errar.');
   if(e.type==='pass')ui.roundNotes.push(player(e.i)+' passou e gastou 4 PV.');
-  if(e.type==='backlash'){tone(75,.22);ui.roundNotes.push(player(e.i)+' sofreu '+e.damage+' de recuo arcano.')}
   if(e.type==='fade')field.impact(e);
  }
  if(events.length||game.finished)game.fighters.forEach((f,i)=>{$('#hp'+i).style.width=f.hp+'%';$('#name'+i).textContent=player(i)+' · '+bodies[f.mage]+' · '+f.hp+' PV'});

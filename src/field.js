@@ -186,8 +186,38 @@ export class Field{
    }
    ctx.restore();
   }
+  if(!game.finished&&!tossing)for(const [owner,c] of game.contexts.entries()){
+   if(c.potato==null)continue;
+   const holder=game.fighters[c.potato],source=game.fighters[owner],t=(c.flight||0)/.28;
+   const x=holder.x+(source.x-holder.x)*t+(owner?10:-10);
+   const y=holder.y-33-Math.sin(Math.PI*t)*31+Math.sin(time*7)*1.6;
+   ctx.fillStyle='#512f25';ctx.fillRect(x-8,y-5,16,10);
+   ctx.fillStyle='#ce9954';ctx.fillRect(x-6,y-7,11,12);ctx.fillRect(x-8,y-3,15,7);
+   ctx.fillStyle='#8b522a';ctx.fillRect(x-4,y,2,2);ctx.fillRect(x+2,y-4,2,2);
+   ctx.fillStyle='#e6c790';ctx.fillRect(x+3,y-10,2,5);
+   ctx.fillStyle=Math.sin(time*22)>0?'#ff8139':'#ffed9c';ctx.fillRect(x+2,y-13,4,4);
+  }
   for(const b of this.bursts){
    b.age+=dt;
+   if(b.type==='fizzle'){
+    if(b.id==='noEncore'){
+     ctx.save();ctx.translate(b.x+(b.i?-1:1)*b.age*24,b.y+8-b.age*14);ctx.scale(b.i?-1:1,1);
+     ctx.fillStyle='#bb453b';ctx.fillRect(-8,2,6,3);ctx.fillRect(-11,5,5,2);
+     ctx.fillStyle='#69bb70';ctx.fillRect(-5,-5,11,9);ctx.fillRect(0,-9,7,7);
+     ctx.fillStyle='#258686';ctx.fillRect(-7,Math.sin(b.age*30)>0?-6:-1,8,4);
+     ctx.fillStyle='#ffd578';ctx.fillRect(7,-6,3,3);ctx.fillStyle='#26212c';ctx.fillRect(4,-7,1,1);ctx.restore();
+    }
+    caption(ctx,b.id==='noEncore'?'CURRUPACO!':b.reason,b.x,b.y-b.age*12,'#ffda9e');continue;
+   }
+   if(b.type==='shatter'||b.type==='potato'){
+    const k=Math.min(1,b.age/.48);ctx.save();ctx.globalAlpha=1-k;
+    for(let n=0;n<14;n++){
+     const a=n*tau/14;ctx.fillStyle=b.type==='potato'?(n%2?'#ffaf40':'#ffe680'):(n%2?'#a3eaff':'#edfaff');
+     ctx.save();ctx.translate(b.x+Math.cos(a)*k*29,b.y+Math.sin(a)*k*22);ctx.rotate(a+k*2);
+     ctx.fillRect(-1,-2,3,6);ctx.restore();
+    }
+    ctx.restore();if(b.type==='potato')caption(ctx,'BATATA! −10 PV',b.x,b.y-25-k*8,'#ffdd99');continue;
+   }
    if(b.type==='fracture'){snappedChain(ctx,b);continue}
    if(b.type==='blood'){bloodPrice(ctx,b);continue}
    if(b.type==='interrupted'){
@@ -206,6 +236,6 @@ export class Field{
    ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#28212a';ctx.fillStyle='#ffe3a6';
    ctx.strokeText('−'+b.damage,b.x,b.y-43-b.age*20);ctx.fillText('−'+b.damage,b.x,b.y-43-b.age*20);ctx.lineWidth=1;
   }
-  this.bursts=this.bursts.filter(b=>b.age<(['hit','interrupted','fracture','blood'].includes(b.type)?.63:.40));ctx.restore();
+  this.bursts=this.bursts.filter(b=>b.age<(['hit','interrupted','fracture','blood','fizzle','potato','shatter'].includes(b.type)?.63:.40));ctx.restore();
  }
 }

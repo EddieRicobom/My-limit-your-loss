@@ -15,9 +15,13 @@ function duel(a,b){
  const d=new Duel([a,b],false);assert.ok(d.startRound([a,b]));finish(d);return d;
 }
 test('closing distance changes a short spell from a miss to a hit and persists',()=>{
- const short=pick({build:{...emptyBuild(),limits:['short']}});
- assert.equal(duel(short,pass).contexts[0].hit,false);
- const d=duel({...short,stance:'advance'},pass);assert.equal(d.contexts[0].hit,true);
+ const wave=pick({id:'ice/frost-nova'});
+ function atDistance(stance){
+  const a={...wave,stance},d=new Duel([a,pass],false);d.fighters[1].x=435;
+  d.startRound([a,pass]);finish(d);return d;
+ }
+ assert.equal(atDistance('hold').contexts[0].hit,false);
+ const d=atDistance('advance');assert.equal(d.contexts[0].hit,true);
  assert.equal(d.fighters[0].x,260);d.startRound([pick(),pass]);assert.equal(d.fighters[0].x,260);
 });
 test('seal locks to the former enemy position and retreat delays the rival cast',()=>{
@@ -27,7 +31,7 @@ test('seal locks to the former enemy position and retreat delays the rival cast'
  assert.equal(d.spells[0].x,410);assert.equal(d.fighters[1].x,440);
  assert.equal(d.spells[1].initialDelay,1.9);
  finish(d);assert.equal(d.contexts[0].hit,false);
- const aimed=duel({...a,aim:'retreat',build:{...emptyBuild(),focus:'range',limits:['exposed','recovery']}},b);
+ const aimed=duel({...a,aim:'retreat',build:{...emptyBuild(),focus:'range',limits:['blood','potato']}},b);
  assert.equal(aimed.contexts[0].hit,true);
 });
 test('an expanding wave has continuous contact even when both centers stay still',()=>{
@@ -35,7 +39,7 @@ test('an expanding wave has continuous contact even when both centers stay still
  assert.equal(contact(a,a,b,b,12,12),.5);
 });
 test('paying multiple pact prices banks one impetus, and an invalid spend is atomic',()=>{
- const a=pick({build:{...emptyBuild(),limits:['blood','short','backlash']}});
+ const a=pick({build:{...emptyBuild(),limits:['blood','mime','potato']}});
  const d=new Duel([a,pass],false);
  assert.equal(d.startRound([{...a,boost:true},pass]),false);assert.equal(d.fighters[0].hp,100);
  d.startRound([a,pass]);finish(d);assert.equal(d.fighters[0].impetus,1);
