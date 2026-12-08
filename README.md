@@ -4,7 +4,7 @@ RPG de arena em pixel art para navegador. Jogue contra um bot ou dispute um duel
 
 ## Como funciona
 
-Cada jogador escolhe três escolas e compra cinco magias e seis condições por rodada. As cartas saem de montes individuais embaralhados e o descarte volta ao monte ao esgotar. O bot segue a mesma compra.
+Cada jogador escolhe três escolas e compra cinco magias e seis condições por rodada de um baralho de 114 limitações. As cartas saem de montes individuais embaralhados e o descarte volta ao monte ao esgotar. O bot segue a mesma compra.
 
 Abra uma magia da mão para escolher paleta, foco e condições. Cada carta pode valer só para o lançamento ou virar um voto que dura até o fim do duelo e contribui em dobro para o bônus. Os votos entram em vigor quando as escolhas secretas são reveladas. Uma rodada pode ser passada por 4 PV. Um novo duelo limpa os votos e os montes.
 
@@ -21,5 +21,5 @@ Execute `node --test tests/*.test.mjs` com Node 22.7+ para verificar as colisõe
 ## Arte e efeitos
 
 - [PixelFX, de Patch](https://github.com/patch-gg/pixelfx), revisão `5294518ce7c72e48b6100a744596e0acf57f2826`. O jogo carrega cada efeito sob demanda. Licença MIT e créditos dos colaboradores em `vendor/pixelfx/LICENSE` e `vendor/pixelfx/NOTICE.md`.
-- **Dark Ages UI** de [Hypnobius](https://hypnobius.itch.io/). Ornamentos integrados à interface.
+- **Dark Ages UI** de [Hypnobius](https://hypnobius.itch.io/). Molduras, pergaminhos, placas, botões, joias e barras de vida recortados do atlas do pack para a arena e o grimório.
 - **Mage Evolution Pixel Art Player** de ThePixelGame. As animações dos dois magos foram integradas ao atlas do jogo. A arte desses dois pacotes mantém os termos dos respectivos autores.

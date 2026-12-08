@@ -1,3 +1,4 @@
+import {pactRules} from './pacts.js';
 import {makeDeck,deal,shuffled} from './deck.js';
 import {catalog,schools,forms,limits,bodies,buildStats,emptyBuild} from './spells.js';
 import {PAL,loadEffect,Visual,stamp} from './effects.js';
@@ -90,7 +91,8 @@ function sync(){
  if(configuring)start.disabled=!ready||chosenSchools[ui.turn].length!==3;
  const vows=gameVows(ui.turn);
  const applied=limits.filter(([id])=>build.limits.includes(id)).map(([id,name])=>name+' ('+(vows.includes(id)?'voto ativo':build.vows.includes(id)?'novo voto':'só agora')+')');
- $('#oaths').textContent=applied.length?applied.join(' · '):'Sem limitações nesta rodada';
+ const debt=game.fighters[ui.turn].pending.map(r=>r.name+' — '+r.cost.replace('na próxima rodada, ',''));
+ $('#oaths').textContent=(applied.join(' · ')||'Sem limitações nesta rodada')+(prep()&&debt.length?' | Efeitos desta rodada: '+debt.join(' · '):'');
  if(prep()&&build.limits.includes('boltOnly')&&(sp.form!=='bolt'||build.limits.includes('fist'))){start.disabled=true;start.textContent='Escolha um projétil ou passe'}
  else if(prep()&&game.fighters[ui.turn].blocked===(build.limits.includes('fist')?'fist':p.id)){start.disabled=true;start.textContent='Magia exaurida · escolha outra'}
  else if(prep()&&game.fighters[ui.turn].hp<=buildStats(sp,selection(ui.turn).build).blood){start.disabled=true;start.textContent='Vida insuficiente para o pacto'}
@@ -122,7 +124,7 @@ function renderBook(){
   if(game.fighters[ui.turn].blocked===sp.id)b.title='Exaurida nesta rodada';
   b.onclick=()=>edit(sp.id);$('#cards').append(b);stamp(b.querySelector('canvas'),sp.id,p.book[sp.id]?.palette??'original').catch(loadError);
  });
- $('#count').textContent='5 magias · 6 limitações';
+ $('#count').textContent='5 magias · 6 de '+limits.length+' limitações';
  const cards=hands[ui.turn]?.conditions||[];
  $('#drawnConditions').textContent=cards.map(id=>limits.find(row=>row[0]===id)[1]).join('  ·  ');
 }
@@ -224,6 +226,7 @@ function battleTick(dt){
  for(const e of game.events.splice(0)){
   if(e.type==='clash'){tone(160,.24);ui.roundNotes.push(e.winner===null?'Choque! As duas magias se anularam.':'Choque! A magia de '+player(e.winner)+' atravessou.');field.impact(e)}
   if(e.type==='hit'){tone(94,.17);ui.roundNotes.push(player(1-e.i)+' sofreu '+e.damage+' de dano.');field.impact(e)}
+  if(e.type==='pact'){const r=pactRules.get(e.id);ui.roundNotes.push(player(e.i)+' · '+r.name+' — '+r.cost+'.')}
   if(e.type==='coin')ui.roundNotes.push(player(e.i)+(e.failed?' tirou coroa e falhou.':' tirou cara e lançou.'));
   if(e.type==='interrupted'){field.impact(e);ui.roundNotes.push('A concentração de '+player(e.i)+' foi quebrada.')}
   if(e.type==='fracture')ui.roundNotes.push(player(e.i)+' perdeu 6 PV no choque.');

@@ -1,3 +1,4 @@
+import {pactCards} from './pacts.js';
 import {names} from './names.js';
 import {metadata} from './metadata.js';
 
@@ -26,7 +27,8 @@ export const limits=[
  ['fist','Punho solitário','Abandone a magia escolhida e avance com um soco de poder base 32. Como voto, só poderá socar.'],
  ['channel','Concentração quebradiça','Canalize por mais 1,15 s. Um acerto inimigo durante essa espera interrompe a magia e conta como erro.'],
  ['duelist','Desafio ao rival','Se atingir o mago sem antes vencer um choque, cause apenas metade do dano.'],
- ['fracture','Ruptura do vínculo','Cada choque da sua magia custa 6 PV, mesmo se você vencer.']
+ ['fracture','Ruptura do vínculo','Cada choque da sua magia custa 6 PV, mesmo se você vencer.'],
+ ...pactCards
 ];
 export const emptyBuild=()=>({palette:'original',focus:'power',limits:[]});
 export const catalog=Object.fromEntries(Object.entries(names).map(([id,name])=>{

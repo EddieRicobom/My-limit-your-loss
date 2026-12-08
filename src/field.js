@@ -35,7 +35,7 @@ function drawSpell(ctx,game,e,fx,color){
  const duration=fx.mod.meta.duration;
  fx.render(fx.mod.meta.loop?e.age+.13:duration*(.12+.78*progress));
  if(e.form==='wave'){
-  const reach=Math.max(3,e.travel);
+  const reach=Math.max(3,e.travel*(e.s.waveWidth??1));
   ctx.lineWidth=2;ring(ctx,e.start,e.y+10,reach,Math.max(2,Math.min(23,reach*.26)),color);
   ctx.globalAlpha=.45;ring(ctx,e.start,e.y+10,reach*.91,Math.max(2,Math.min(20,reach*.22)),color);ctx.globalAlpha=1;
   fx.paint(ctx,e.start,e.y,reach*2,Math.min(reach*1.7,74+size*2));
