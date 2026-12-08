@@ -58,3 +58,5 @@ select{color-scheme:light;background:#fff2c8;color:#241d12;border:1px solid #796
  .stage-panel{border-width:9px;border-image-width:12px}.stage-foot{padding:7px 4px;gap:5px}.control-strip{margin:2px;padding:4px}.hud{inset:3px 3px auto}.hud>div{width:36%}.hud strong{font-size:10px}
  .card-art{height:76px}#limits label{gap:4px;padding:2px}#limits select{max-width:98px}dialog{max-height:94dvh}.editor-body{padding:5px}.heading h1{font-size:30px}
 }
+
+#practiceCoin{display:block;width:100%;height:auto;margin-top:7px;background:#202627;border:2px solid #776348}

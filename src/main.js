@@ -1,3 +1,4 @@
+import {CoinToss} from './coin.js';
 import {pactRules} from './pacts.js';
 import {makeDeck,deal,shuffled} from './deck.js';
 import {catalog,schools,forms,limits,bodies,buildStats,emptyBuild} from './spells.js';
@@ -30,6 +31,8 @@ function drawRound(){
 }
 const ui={phase:'schools',turn:0,roundNotes:[],locked:[null,null],edit:null};
 let game=new Duel([selection(0),selection(1)],mode==='bot'), ready=false,busy=false,wall=0,last=0,lag=0,preview=null;
+let toss=null,practice=null;
+const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const field=new Field($('#field'));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const own=()=>profiles[ui.turn];
@@ -55,6 +58,11 @@ let audio=null;
 function tone(f,len=.13){
  if(!sound)return;try{audio??=new AudioContext();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(f*.58,audio.currentTime+len);g.gain.setValueAtTime(.045,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+len);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+len)}catch{}
 }
+$('#tryCoin').onclick=()=>{
+ practice=new CoinToss([{i:0,failed:Math.random()<.5}],reducedMotion());
+ $('#practiceCoin').hidden=false;$('#practiceResult').textContent='Moeda no ar';
+};
+$('#guide').addEventListener('close',()=>{practice=null;$('#practiceCoin').hidden=true;$('#practiceResult').textContent=''});
 $('#sound').onclick=()=>{sound=!sound;save();soundLabel();tone(480)};soundLabel();
 function checked(q,data,value){all(q).forEach(el=>el.setAttribute('aria-pressed',String(el.dataset[data]===String(value))))}
 function sync(){
@@ -186,7 +194,10 @@ async function launch(){
   const mods=await modulesFor(ui.locked.map(l=>l.id));
   if(!game.startRound(ui.locked))throw Error('Escolha indisponível');
   field.prepare(mods);ui.phase='battle';ui.roundNotes=[];lag=0;overlay('');status('Em batalha');
-  const text=game.fighters.map((f,i)=>player(i)+' · '+(ui.locked[i].pass?'Passar':f.build.limits.includes('fist')?'Soco':f.spell.name)).join('  ×  ');note(text);tone(420);
+  const coins=game.events.filter(e=>e.type==='coin');
+  toss=coins.length?new CoinToss(coins,reducedMotion()):null;
+  if(toss)status('Cara ou silêncio');
+  const text=game.fighters.map((f,i)=>player(i)+' · '+(ui.locked[i].pass?'Passar':f.build.limits.includes('fist')?'Soco':f.spell.name)).join('  ×  ');note(toss?'Moeda no ar · '+coins.map(e=>player(e.i)).join(' e '):text);tone(toss?720:420);
  }catch{ui.phase='ready';ui.turn=0;ui.locked=[null,null];overlay('');note('Não foi possível lançar as magias. Confirme a seleção para tentar novamente.')}
  finally{busy=false;sync();renderBook()}
 }
@@ -229,7 +240,8 @@ function battleTick(dt){
   if(e.type==='pact'){const r=pactRules.get(e.id);ui.roundNotes.push(player(e.i)+' · '+r.name+' — '+r.cost+'.')}
   if(e.type==='coin')ui.roundNotes.push(player(e.i)+(e.failed?' tirou coroa e falhou.':' tirou cara e lançou.'));
   if(e.type==='interrupted'){field.impact(e);ui.roundNotes.push('A concentração de '+player(e.i)+' foi quebrada.')}
-  if(e.type==='fracture')ui.roundNotes.push(player(e.i)+' perdeu 6 PV no choque.');
+  if(e.type==='fracture'){field.impact(e);ui.roundNotes.push(player(e.i)+' perdeu 6 PV no choque.')}
+  if(e.type==='blood'){field.impact(e);ui.roundNotes.push(player(e.i)+' pagou 8 PV pela magia.')}
   if(e.type==='half')ui.roundNotes.push(player(e.i)+' perdeu '+e.damage+' PV por errar.');
   if(e.type==='pass')ui.roundNotes.push(player(e.i)+' passou e gastou 4 PV.');
   if(e.type==='backlash'){tone(75,.22);ui.roundNotes.push(player(e.i)+' sofreu '+e.damage+' de recuo arcano.')}
@@ -246,8 +258,25 @@ function battleTick(dt){
 }
 function frame(ms){
  const dt=Math.max(0,Math.min(.08,(ms-last)/1000));last=ms;wall+=dt;
- if(ui.phase==='battle'){lag+=dt;while(lag>=1/120&&ui.phase==='battle'){battleTick(1/120);lag-=1/120}}
- if(ready)field.render(game,wall,dt);
+ if(toss){
+  const wasAirborne=toss.elapsed<toss.landing;
+  const done=toss.advance(dt);
+  if((wasAirborne&&toss.elapsed>=toss.landing)||(toss.reduced&&toss.elapsed===dt)){
+   if(!toss.reduced)tone(920,.1);
+   note(toss.events.map(e=>player(e.i)+(e.failed?' · Coroa · silêncio':' · Cara · magia liberada')).join(' | '));
+  }
+  if(done){toss=null;status('Em batalha')}
+ }else if(ui.phase==='battle'){lag+=dt;while(lag>=1/120&&ui.phase==='battle'){battleTick(1/120);lag-=1/120}}
+ if(ready)field.render(game,wall,dt,!!toss);
+ if(toss)toss.draw(field.ctx,player);
+ if(practice&&$('#guide').open){
+  const ctx=$('#practiceCoin').getContext('2d');ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  const done=practice.advance(dt);practice.draw(ctx,()=>'TREINO');
+  if(done){
+   $('#practiceResult').textContent=practice.events[0].failed?'Coroa · silêncio':'Cara · magia liberada';
+   practice=null;
+  }
+ }
  if(preview&&$('#editor').open){const {v,start}=preview;v.render(((wall-start+.12)%v.mod.meta.duration));const ctx=$('#preview').getContext('2d');ctx.clearRect(0,0,90,70);v.paint(ctx,45,35,84,62)}
  requestAnimationFrame(frame);
 }

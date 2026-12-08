@@ -73,6 +73,7 @@ export class Duel{
    f.vows=p.build.vows;
    const punch=p.build.limits.includes('fist');
    f.hp-=p.stats.blood;f.hitEnemy=false;f.swing=0;f.blocked=p.stats.recovery?(punch?'fist':p.spell.id):null;
+   if(p.stats.blood)this.events.push({type:'blood',i,x:f.x,y:f.y,face:f.face,damage:p.stats.blood});
    if(this.applyPacts(i,'reveal').cancel)return;
    if(p.build.limits.includes('coin')){
     const failed=Math.random()<.5;this.events.push({type:'coin',i,failed});if(failed)return;
@@ -134,7 +135,7 @@ export class Duel{
     const owner=this.fighters[spell.i];
     if(owner.build.limits.includes('fracture')){
      owner.hp=Math.max(0,owner.hp-6);
-     this.events.push({type:'fracture',i:spell.i,damage:6});
+     this.events.push({type:'fracture',i:spell.i,x,y,anchor:owner.x,baseY:owner.y-18,damage:6});
     }
    }
    this.events.push({type:'clash',x,y,winner:draw?null:delta>0?0:1});

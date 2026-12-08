@@ -8,7 +8,7 @@ Cada jogador escolhe três escolas e compra cinco magias e seis condições por 
 
 Abra uma magia da mão para escolher paleta, foco e condições. Cada carta pode valer só para o lançamento ou virar um voto que dura até o fim do duelo e contribui em dobro para o bônus. Os votos entram em vigor quando as escolhas secretas são reveladas. Uma rodada pode ser passada por 4 PV. Um novo duelo limpa os votos e os montes.
 
-Cara ou silêncio pode cancelar a ação. Tudo ou nada cobra metade da vida restante ao errar. Disciplina do projétil exige uma carta de projétil. Punho solitário substitui a magia por um soco de poder base 32. As duas disciplinas são incompatíveis.
+Cara ou silêncio lança uma moeda 3D na arena. Cara libera a magia e coroa cancela o lançamento. Quando os dois magos assumem o pacto, as moedas giram juntas. Em Controles, a moeda de treino permite experimentar o efeito. Tudo ou nada cobra metade da vida restante ao errar. Disciplina do projétil exige uma carta de projétil. Punho solitário substitui a magia por um soco de poder base 32. As duas disciplinas são incompatíveis.
 
 Os dois magos iniciam a conjuração juntos. Concentração quebradiça aumenta o preparo de 0,4 s para 1,55 s e um acerto nesse intervalo interrompe o lançamento. Desafio ao rival reduz pela metade o dano ao mago se a magia ainda não venceu um choque. Ruptura do vínculo cobra 6 PV de quem lançou a magia a cada choque.
 

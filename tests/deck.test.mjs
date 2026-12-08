@@ -38,3 +38,17 @@ test('failed coin counts as a miss and halves remaining health',t=>{
  assert.ok(g.startRound([a,b]));assert.equal(g.spells.length,0);finish(g);
  assert.equal(g.fighters[0].hp,50);
 });
+
+test('two coin reveals use the actual rolls and leave the combat clock untouched',async t=>{
+ const {CoinToss}=await import('../src/coin.js');
+ const a=load('fire/fireball',['coin']),b=load('fire/fireball',['coin']);
+ let rolls=0;t.mock.method(Math,'random',()=>rolls++===0?.9:.1);
+ const g=new Duel([a,b],false);assert.ok(g.startRound([a,b]));
+ const events=g.events.filter(e=>e.type==='coin');
+ assert.deepEqual(events.map(e=>[e.i,e.failed]),[[0,false],[1,true]]);
+ for(const reduced of [true,false]){
+  const toss=new CoinToss(events,reduced);assert.ok(toss.landing<toss.duration);
+  assert.equal(toss.advance(toss.landing),false);assert.equal(toss.advance(2),true);
+ }
+ assert.equal(rolls,2);assert.deepEqual(g.spells.map(e=>[e.i,e.travel,e.age]),[[0,0,0]]);
+});

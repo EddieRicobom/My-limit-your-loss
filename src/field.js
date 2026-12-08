@@ -58,14 +58,58 @@ function drawSpell(ctx,game,e,fx,color){
   ctx.rotate(Math.atan2(ahead.y-e.y,Math.abs(ahead.x-e.x)));
   const span=(e.form==='punch'?35:50)+size*3;
   fx.paint(ctx,0,0,span,span*.87);
+  if(e.form==='punch')gauntlet(ctx,span);
  }
+}
+
+function gauntlet(ctx,size){
+ const k=size/68;
+ ctx.save();ctx.scale(k,k);
+ const plate=(points,fill)=>{
+  ctx.beginPath();for(const [x,y] of points)ctx.lineTo(x,y);
+  ctx.closePath();ctx.strokeStyle='#482955';ctx.lineWidth=2.2;ctx.fillStyle=fill;ctx.fill();ctx.stroke();
+ };
+ plate([[-40,-9],[-13,-13],[-6,-18],[13,-18],[24,-8],[22,9],[8,16],[-16,10],[-36,12]],'#9568a5');
+ plate([[-37,-8],[-18,-11],[-15,9],[-36,11]],'#5e4b7c');
+ for(let i=0;i<4;i++){
+  const x=5+Math.sin((i+.3)*.85)*7,y=-19+i*8;
+  plate([[x,y],[x+13,y],[x+17,y+3],[x+15,y+8],[x+1,y+8],[x-3,y+5]],'#efd292');
+  ctx.fillStyle='#fff1c6';ctx.fillRect(x+2,y+1,9,2);
+ }
+ plate([[-6,0],[0,-7],[14,-4],[16,1],[10,5],[4,3],[-1,8]],'#c7a0b8');
+ ctx.restore();
+}
+
+function snappedChain(ctx,b){
+ const t=Math.min(1,b.age/.60),dx=b.x-b.anchor,dy=b.y-b.baseY;
+ const length=Math.hypot(dx,dy),links=Math.max(4,Math.round(length/8));
+ ctx.save();ctx.translate(b.anchor,b.baseY);ctx.rotate(Math.atan2(dy,dx));ctx.globalAlpha=1-t*t;
+ for(let j=0;j<links;j++){
+  const p=(j+.5)/links,side=p<.5?-1:1;
+  const x=length*p+side*Math.min(13,length*.18)*t*(1-Math.abs(2*p-1));
+  const y=Math.sin(p*Math.PI)*(8*t*t-4*Math.sin(Math.PI*t))+(j%2?1:-1)*t;
+  ctx.lineWidth=2.6;ring(ctx,x,y,4.8,j%2?1.5:3.2,'#46273a');
+  ctx.lineWidth=1.3;ring(ctx,x,y-1,4.6,j%2?1.4:2.8,j%2?'#e7bb99':'#fae2bd');
+ }
+ ctx.restore();
+ caption(ctx,'Vínculo rompido · −6 PV',b.anchor,b.baseY-30-t*6,'#ffc8a2');
+}
+
+function bloodPrice(ctx,b){
+ const t=Math.min(1,b.age/.56);
+ for(let j=0;j<5;j++){
+  const p=Math.min(1,t*1.45-j*.1);if(p<=0)continue;
+  const x=b.x+b.face*(3+p*18),y=b.y-17-15*Math.sin(p*Math.PI)-p*4+(j-2)*2;
+  ctx.fillStyle='#771e37';ctx.fillRect(x-2,y-3,4,5);ctx.fillStyle='#ff8496';ctx.fillRect(x-1,y-2,2,3);
+ }
+ caption(ctx,'−8 PV',b.x,b.y-57-t*8,'#ffabb5');
 }
 
 export class Field{
  constructor(canvas){this.ctx=canvas.getContext('2d');this.modules={};this.visuals=new WeakMap();this.bursts=[]}
  prepare(modules){this.modules=modules;this.visuals=new WeakMap();this.bursts=[]}
  impact(e){this.bursts.push({...e,age:0})}
- render(game,time,dt){
+ render(game,time,dt,tossing=false){
   const ctx=this.ctx;ctx.imageSmoothingEnabled=false;
   if(!arena.naturalWidth)return;
   // Frame the two duelists and the space where their spells meet.
@@ -85,9 +129,9 @@ export class Field{
    const p=game.fighters[i],accent=i?'#e29d9a':'#8bdcd5';
    ctx.fillStyle='#1717258c';ctx.beginPath();ctx.ellipse(p.x,p.y,17,4,0,0,Math.PI*2);ctx.fill();
    ring(ctx,p.x,p.y,18,4.5,accent+'a8');
-   const row=p.swing>0?2:p.walk?1:0;
+   const row=!tossing&&p.swing>0?2:p.walk?1:0;
    const cast=game.spells.find(e=>e.i===i);
-   const f=p.swing>0?(cast?.delay>0?Math.min(4,Math.floor(5*(1-cast.delay/cast.initialDelay))):Math.min(7,5+Math.floor(3*(1-Math.min(1,p.swing/.24))))):Math.floor(time*(p.walk?10:4))%8;
+   const f=!tossing&&p.swing>0?(cast?.delay>0?Math.min(4,Math.floor(5*(1-cast.delay/cast.initialDelay))):Math.min(7,5+Math.floor(3*(1-Math.min(1,p.swing/.24))))):Math.floor(time*(p.walk?10:4))%8;
    ctx.save();const punch=cast?.form==='punch'&&!cast.delay?cast:null;
    ctx.translate(Math.round(punch?punch.x-p.face*15:p.x),Math.round(p.y));ctx.scale(-p.face,1);
    if(p.flash>.02)ctx.filter='brightness(2.0)';
@@ -95,7 +139,7 @@ export class Field{
    ctx.font='bold 8px monospace';ctx.textAlign='center';ctx.fillStyle='#161923';ctx.fillRect(p.x-10,p.y-52,20,11);ctx.fillStyle=accent;
    ctx.fillText(i?(game.bot?'BOT':'J2'):'J1',p.x,p.y-44);
   }
-  for(const e of game.spells){
+  if(!tossing)for(const e of game.spells){
    const mod=this.modules[e.id];if(!mod)continue;
    const spell=game.fighters[e.i].spell;
    const ramp=PAL[e.palette],color=ramp?ramp[Math.floor(ramp.length*.65)]:schools[spell.school][1];
@@ -112,6 +156,8 @@ export class Field{
   }
   for(const b of this.bursts){
    b.age+=dt;
+   if(b.type==='fracture'){snappedChain(ctx,b);continue}
+   if(b.type==='blood'){bloodPrice(ctx,b);continue}
    if(b.type==='interrupted'){
     caption(ctx,'Interrompida',b.x,b.y-62-b.age*9,'#ffc1a8');continue;
    }
@@ -128,6 +174,6 @@ export class Field{
    ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#28212a';ctx.fillStyle='#ffe3a6';
    ctx.strokeText('−'+b.damage,b.x,b.y-43-b.age*20);ctx.fillText('−'+b.damage,b.x,b.y-43-b.age*20);ctx.lineWidth=1;
   }
-  this.bursts=this.bursts.filter(b=>b.age<(b.type==='hit'||b.type==='interrupted'?.63:.40));ctx.restore();
+  this.bursts=this.bursts.filter(b=>b.age<(['hit','interrupted','fracture','blood'].includes(b.type)?.63:.40));ctx.restore();
  }
 }
